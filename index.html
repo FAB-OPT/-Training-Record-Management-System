@@ -1278,7 +1278,7 @@
      ถ้าวันหน้าปุ่มยาวกว่านี้ก็ตกบรรทัดเอง ไม่ล้นไปทับคอลัมน์ข้าง ๆ
      เพราะ tw-act เปิด flex-wrap ไว้แล้ว */
   .tw-head, .tw-row {
-    display: grid; grid-template-columns: minmax(0,1fr) 108px 84px 132px 300px;
+    display: grid; grid-template-columns: minmax(0,1fr) 108px 84px 132px 342px;
     gap: 12px; align-items: center; padding: 11px 14px;
   }
   .tw-head {
@@ -13354,7 +13354,10 @@ function renderTrainingPlan() {
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
       <div class="tw-tabs" id="tw-tabs"></div>
-      <button class="btn btn-sm btn-refresh" onclick="_tpRenderAll()"><span class="refresh-ic">↻</span> รีเฟรช</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-sm btn-outline" onclick="_exportTrainingListXlsx()" title="ส่งออกรายการที่แสดงอยู่ (ตามแท็บ) พร้อมรายชื่อผู้เข้าอบรมทุกคนเป็นไฟล์ Excel">📊 ส่งออก Excel</button>
+        <button class="btn btn-sm btn-refresh" onclick="_tpRenderAll()"><span class="refresh-ic">↻</span> รีเฟรช</button>
+      </div>
     </div>
     <div id="tw-list"><p class="text-muted" style="text-align:center;padding:22px;font-size:13px">กำลังโหลด…</p></div>
   </div>
@@ -14315,6 +14318,7 @@ function _twRowHTML(it, esc, js) {
       : '<span class="tw-st warn">! ยังกรอกไม่ครบ</span>';
     acts = `<button class="btn btn-sm btn-accent" onclick="_tpOpenDraft('${js(d.id)}')">เปิดทำต่อ</button>
       <button class="btn btn-sm btn-outline" onclick="_tpPrintDraft('${js(d.id)}')"${ready ? '' : ' style="opacity:.5"'}>ออก PDF</button>
+      <button class="btn btn-sm btn-outline" onclick="_twXlsx('draft','${js(d.id)}')" title="ส่งออกรายชื่อเป็นไฟล์ Excel">📊 Excel</button>
       <button class="btn btn-sm btn-outline tp-del" onclick="_tpDeleteDraft('${js(d.id)}')" title="ลบแบบร่าง">🗑</button>`;
   } else {
     const a = _rhAttended(d);
@@ -14325,6 +14329,7 @@ function _twRowHTML(it, esc, js) {
     // ปุ่ม 🖨 ไม่ต้องมีในแถว เพราะปุ่มยืนยันในหน้าดูรายชื่อคือเปิด PDF อยู่แล้ว
     acts = `<button class="btn btn-sm ${a ? 'btn-outline' : 'btn-green'}" onclick="_rhCheckIn(${it.i})" title="ติ๊กคนที่มาอบรมจริง แล้วเข้าประวัติการอบรมให้เลย">✅ เช็คชื่อ</button>
       <button class="btn btn-sm btn-outline" onclick="_rhView(${it.i})" title="ดูรายชื่อ · เปิด PDF ซ้ำ">ดูรายชื่อ</button>
+      <button class="btn btn-sm btn-outline" onclick="_twXlsx('issued',${it.i})" title="ส่งออกรายชื่อเป็นไฟล์ Excel">📊</button>
       <button class="btn btn-sm btn-accent" onclick="_rhEdit(${it.i})" title="แก้รายละเอียดหรือเพิ่ม/ตัดคน แล้วทับใบเดิม">แก้ไข</button>
       <button class="btn btn-sm btn-outline tp-del" onclick="_rhDelete(${it.i})" title="ลบออกจากประวัติ">🗑</button>`;
   }
@@ -14501,6 +14506,7 @@ function _rhView(i) {
         <span style="font-size:11.5px;font-weight:700;color:var(--text3)">· อบรมแล้ว ${_rhAttended(d)}</span></div>
       <div style="display:flex;gap:6px">
         <button class="btn btn-sm btn-green" onclick="closeModal();setTimeout(()=>_rhCheckIn(${i}),60)">✅ เช็คชื่อ</button>
+        <button class="btn btn-sm btn-outline" onclick="_twXlsx('issued',${i})" title="ส่งออกรายชื่อเป็นไฟล์ Excel">📊 Excel</button>
         ${_rhAttended(d) ? `<button class="btn btn-sm btn-outline" onclick="_rhGoHistory(${i})" title="เปิดหน้าประวัติการอบรม กรองไว้ที่หลักสูตรนี้">🎓 ดูในประวัติ</button>` : ''}
       </div>
     </div>
@@ -15169,6 +15175,7 @@ function _mrRowHTML(g, i, esc) {
     <div>${stat}</div>
     <div class="tw-act">
       <button class="btn btn-sm btn-outline" onclick="_mrView(${i})" title="ดูรายชื่อ · เปิด PDF ซ้ำ">ดูรายชื่อ</button>
+      <button class="btn btn-sm btn-outline" onclick="_twXlsx('meeting',${i})" title="ส่งออกรายชื่อเป็นไฟล์ Excel">📊</button>
       <button class="btn btn-sm btn-accent" onclick="_mrAct('edit', ${i})" title="แก้รายละเอียดหรือเพิ่ม/ตัดคน แล้วทับใบเดิม">แก้ไข</button>
       <button class="btn btn-sm btn-outline tp-del" onclick="_mrAct('del', ${i})" title="ลบใบนี้">🗑</button>
     </div>
@@ -15182,7 +15189,7 @@ function _mrView(i) {
     <div style="font-size:13px;color:var(--text2);margin-bottom:10px">${esc(fmtDate(g.info.date))} ${esc(g.info.time || '')} · ${esc(g.info.place || '')} · ${g.people.length} คน · ไม่บันทึกลงประวัติอบรม</div>
     <div style="max-height:52vh;overflow:auto"><table class="tbl" style="width:100%"><thead><tr><th style="text-align:left">ชื่อ</th><th>ตำแหน่ง</th><th>สาขา</th></tr></thead>
       <tbody>${g.people.map(p => `<tr><td>${esc(p.name)}</td><td style="text-align:center">${esc(p.position || '')}</td><td style="text-align:center">${esc(brName(p.branchId))}</td></tr>`).join('')}</tbody></table></div>
-    <div style="margin-top:12px;display:flex;justify-content:flex-end"><button class="btn btn-outline btn-sm" onclick="_mrAct('pdf', ${i})">🖨 เปิด PDF</button></div>`);
+    <div style="margin-top:12px;display:flex;justify-content:flex-end"><button class="btn btn-outline btn-sm" onclick="_twXlsx('meeting',${i})">📊 ส่งออก Excel</button> <button class="btn btn-outline btn-sm" onclick="_mrAct('pdf', ${i})">🖨 เปิด PDF</button></div>`);
 }
 /* ป็อปอัปใบรายชื่อของประชุมหนึ่งรายการ (ปุ่ม 📄 ใบรายชื่อ (N) ในทะเบียนประชุม) */
 async function _mrOpen(m) { _mrMeeting = m; await _mcLoad(); _mrPaint(); }
@@ -15355,6 +15362,103 @@ function _printTrainingSession(info, list, opts) {
   if (!win) { notify('เบราว์เซอร์บล็อกป๊อปอัป — อนุญาตแล้วลองใหม่', 'error'); return; }
   win.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + (opts.title || 'ทะเบียนรายชื่อผู้เข้าอบรม') + ' ' + info.course + '</title>' + style + '</head><body>' + toolbar + html + '</body></html>');
   win.document.close();
+}
+
+/* ══════════ ส่งออก Excel: ใบรายชื่อผู้เข้าอบรม / ประชุม ══════════
+   ข้อมูลชุดเดียวกับ PDF (ลำดับ · รหัสพนักงาน · ชื่อ-นามสกุล · ตำแหน่ง · สาขา/หน่วยงาน · ช่องลายเซ็นว่าง)
+   ใช้ตอนต้องส่งรายชื่อให้บริษัทผู้จัดอบรมแก้ต่อ หรือเอาไปทำตารางเอง */
+function _xlReady() {
+  if (typeof XLSX === 'undefined') { notify('กรุณารอสักครู่ กำลังโหลด SheetJS...', 'error'); return false; }
+  return true;
+}
+function _xlName(s) { return String(s || '').replace(/[\\/:*?"<>|\n\r]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 70); }
+function _xlBr(b) { return (BRANCH_MASTER[b] && BRANCH_MASTER[b].name) || b || '—'; }
+function _xlSortPeople(list) {
+  return (list || []).slice().sort((a, b) => _xlBr(a.branchId).localeCompare(_xlBr(b.branchId), 'th') || (a.name || '').localeCompare(b.name || '', 'th'));
+}
+function _exportTrainingSessionXlsx(info, list, opts) {
+  if (!_xlReady()) return;
+  opts = opts || {};
+  list = _xlSortPeople(list);
+  if (!list.length) { notify('ใบนี้ยังไม่มีรายชื่อ', 'error'); return; }
+  const hasAtt = list.some(e => e.attended);
+  const lab = t => String(t || '').replace(/\s*:\s*$/, '');
+  const aoa = [
+    [info.company || COMPANY_DEFAULTS[0]],
+    [opts.title || 'ทะเบียนรายชื่อผู้เข้าอบรม'],
+    [],
+    [lab(opts.courseLabel || 'หลักสูตร'), info.course || ''],
+  ];
+  if (!opts.noBatch) aoa.push(['รุ่นที่', info.batch || '']);
+  aoa.push(['วันที่', info.date ? fmtDate(info.date) : ''], ['เวลา', info.time ? info.time + ' น.' : ''], ['สถานที่', info.place || ''], [lab(opts.trainerLabel || 'วิทยากร'), info.trainer || ''], []);
+  const head = ['ลำดับ', 'รหัสพนักงาน', 'ชื่อ - นามสกุล', 'ตำแหน่ง', 'สาขา/หน่วยงาน', 'ลายเซ็น'];
+  if (hasAtt) head.push('เช็คชื่อ');
+  aoa.push(head);
+  list.forEach((e, i) => {
+    const row = [i + 1, String(e.empCode || ''), e.name || '', e.position || '', _xlBr(e.branchId), ''];
+    if (hasAtt) row.push(e.attended ? '✓ อบรมแล้ว' : '');
+    aoa.push(row);
+  });
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{ wch: 8 }, { wch: 16 }, { wch: 30 }, { wch: 30 }, { wch: 28 }, { wch: 24 }].concat(hasAtt ? [{ wch: 14 }] : []);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'รายชื่อ');
+  const nm = _xlName([opts.title || 'ทะเบียนรายชื่อผู้เข้าอบรม', info.course, info.date].filter(Boolean).join('_')) || 'ทะเบียนรายชื่อ';
+  XLSX.writeFile(wb, nm + '.xlsx');
+  notify('ส่งออก Excel แล้ว (' + list.length + ' คน)');
+}
+/* ปุ่ม 📊 ในแถว: แบบร่าง / ใบที่ออกแล้ว / ใบประชุม */
+function _twXlsx(kind, key) {
+  if (kind === 'draft') {
+    const d = _tpDrafts.find(x => x.id === key); if (!d) return;
+    return _exportTrainingSessionXlsx({ company: d.company, course: d.course, batch: d.batch, date: d.trainDate, time: d.trainTime, place: d.place, trainer: d.trainer }, d.people || []);
+  }
+  if (kind === 'issued') {
+    const d = _rhRows[key]; if (!d) return;
+    return _exportTrainingSessionXlsx(_rhInfo(d), d.people || []);
+  }
+  const g = _mrAll[key]; if (!g) return;
+  return _exportTrainingSessionXlsx(g.info, g.people, MEETING_ROSTER_OPTS);
+}
+/* ส่งออกทั้งรายการ (ตามแท็บที่เลือก): ชีต 1 = รายการจัดอบรม · ชีต 2 = รายชื่อผู้เข้าอบรมทุกคนของทุกใบ */
+function _exportTrainingListXlsx() {
+  if (!_xlReady()) return;
+  const mrs = _mrAll || [];
+  const items = []
+    .concat(_twTab === 'issued' ? [] : (_tpDrafts || []).map(d => ({ d, kind: 'draft' })))
+    .concat(_twTab === 'draft' ? [] : (_rhRows || []).map(d => ({ d, kind: 'issued' })));
+  const mt = _twTab === 'draft' ? [] : mrs;
+  if (!items.length && !mt.length) { notify('ยังไม่มีรายการให้ส่งออก', 'error'); return; }
+  const open = (typeof openBranchIds === 'function') ? openBranchIds() : [];
+  const sum = [['ประเภท', 'หลักสูตร / ชื่อประชุม', 'รุ่นที่', 'บริษัท', 'วันที่อบรม', 'เวลา', 'สถานที่', 'วิทยากร / ผู้ดำเนินการ', 'จำนวนคน', 'จำนวนสาขา', 'สถานะ', 'ออกใบเมื่อ', 'ออกโดย']];
+  const ppl = [['ประเภท', 'หลักสูตร / ชื่อประชุม', 'รุ่นที่', 'วันที่อบรม', 'ลำดับ', 'รหัสพนักงาน', 'ชื่อ - นามสกุล', 'ตำแหน่ง', 'สาขา', 'เช็คชื่อ']];
+  const addPeople = (type, name, batch, date, people) => _xlSortPeople(people).forEach((p, i) =>
+    ppl.push([type, name || '', batch || '', date ? fmtDate(date) : '', i + 1, String(p.empCode || ''), p.name || '', p.position || '', _xlBr(p.branchId), type === 'ประชุม' ? '' : (p.attended ? '✓ อบรมแล้ว' : '')]));
+  items.forEach(it => {
+    const d = it.d, n = (d.people || []).length, brs = new Set((d.people || []).map(p => p.branchId).filter(Boolean)).size;
+    let stat;
+    if (it.kind === 'draft') stat = (d.course && d.trainDate && n) ? 'แบบร่าง · พร้อมออกใบ' : 'แบบร่าง · ยังกรอกไม่ครบ';
+    else { const a = _rhAttended(d); stat = !n ? 'ไม่มีรายชื่อ' : !a ? 'ยังไม่ได้เช็คชื่อ' : a === n ? 'อบรมแล้วครบ' : 'อบรมแล้ว ' + a + '/' + n; }
+    sum.push(['หลักสูตร', d.course || '', d.batch || '', d.company || '', d.trainDate ? fmtDate(d.trainDate) : '', d.trainTime || '', d.place || '', d.trainer || '', n, brs, stat,
+      d.issuedAt ? fmtDateTime(d.issuedAt) : '', d.createdBy || '']);
+    addPeople('หลักสูตร', d.course, d.batch, d.trainDate, d.people || []);
+  });
+  mt.forEach(g => {
+    const rows = _mcRows[g.meeting] || {};
+    const done = open.filter(b => rows[b] && rows[b].status === 'done').length;
+    const stat = done && done === open.length ? 'เข้าครบทุกสาขา' : done ? 'เข้าแล้ว ' + done + '/' + open.length + ' สาขา' : 'ทำใบรายชื่อแล้ว';
+    sum.push(['ประชุม', g.info.course || g.meeting, '', g.info.company || '', g.info.date ? fmtDate(g.info.date) : '', g.info.time || '', g.info.place || '', g.info.trainer || '', g.people.length, g.branches.size, stat,
+      g.created_at ? fmtDateTime(g.created_at) : '', '']);
+    addPeople('ประชุม', g.info.course || g.meeting, '', g.info.date, g.people);
+  });
+  const ws1 = XLSX.utils.aoa_to_sheet(sum), ws2 = XLSX.utils.aoa_to_sheet(ppl);
+  ws1['!cols'] = [{ wch: 10 }, { wch: 40 }, { wch: 10 }, { wch: 34 }, { wch: 14 }, { wch: 14 }, { wch: 34 }, { wch: 24 }, { wch: 10 }, { wch: 11 }, { wch: 22 }, { wch: 20 }, { wch: 20 }];
+  ws2['!cols'] = [{ wch: 10 }, { wch: 40 }, { wch: 10 }, { wch: 14 }, { wch: 8 }, { wch: 14 }, { wch: 28 }, { wch: 28 }, { wch: 26 }, { wch: 14 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws1, 'รายการจัดอบรม');
+  XLSX.utils.book_append_sheet(wb, ws2, 'รายชื่อผู้เข้าอบรม');
+  XLSX.writeFile(wb, 'จัดอบรม_' + (_twTab === 'draft' ? 'แบบร่าง_' : _twTab === 'issued' ? 'ออกใบแล้ว_' : '') + new Date().toISOString().slice(0, 10) + '.xlsx');
+  notify('ส่งออก Excel แล้ว (' + (sum.length - 1) + ' รายการ · ' + (ppl.length - 1) + ' รายชื่อ)');
 }
 
 // ══════════ ส่งออก PDF: รายชื่อผู้ผ่านหลักสูตร (เลือกหลักสูตร → ดูใครผ่านบ้าง → พิมพ์/บันทึก PDF) ══════════
