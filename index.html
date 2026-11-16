@@ -15365,47 +15365,113 @@ function _printTrainingSession(info, list, opts) {
 }
 
 /* ══════════ ส่งออก Excel: ใบรายชื่อผู้เข้าอบรม / ประชุม ══════════
-   ข้อมูลชุดเดียวกับ PDF (ลำดับ · รหัสพนักงาน · ชื่อ-นามสกุล · ตำแหน่ง · สาขา/หน่วยงาน · ช่องลายเซ็นว่าง)
-   ใช้ตอนต้องส่งรายชื่อให้บริษัทผู้จัดอบรมแก้ต่อ หรือเอาไปทำตารางเอง */
-function _xlReady() {
-  if (typeof XLSX === 'undefined') { notify('กรุณารอสักครู่ กำลังโหลด SheetJS...', 'error'); return false; }
-  return true;
+   หน้าตาตามใบ PDF (โลโก้ · ชื่อบริษัท · ช่องกรอกขีดเส้นใต้ · ตารางมีเส้น · ช่องลายเซ็นสูงพอเซ็น) และตั้งค่าพิมพ์ A4 แนวตั้งให้แล้ว
+   ใช้ ExcelJS เพราะ SheetJS รุ่นฟรีเขียนสี/เส้น/การตั้งค่าหน้ากระดาษไม่ได้ · โหลดตอนกดปุ่มครั้งแรกเท่านั้น (ไม่หน่วงตอนเข้าระบบ) */
+let _exljsP = null;
+function _xlLoad() {
+  if (window.ExcelJS) return Promise.resolve();
+  if (!_exljsP) _exljsP = new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    sc.onload = res;
+    sc.onerror = () => { _exljsP = null; rej(new Error('โหลดตัวสร้างไฟล์ Excel ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่')); };
+    document.head.appendChild(sc);
+  });
+  return _exljsP;
 }
 function _xlName(s) { return String(s || '').replace(/[\\/:*?"<>|\n\r]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 70); }
 function _xlBr(b) { return (BRANCH_MASTER[b] && BRANCH_MASTER[b].name) || b || '—'; }
 function _xlSortPeople(list) {
   return (list || []).slice().sort((a, b) => _xlBr(a.branchId).localeCompare(_xlBr(b.branchId), 'th') || (a.name || '').localeCompare(b.name || '', 'th'));
 }
-function _exportTrainingSessionXlsx(info, list, opts) {
-  if (!_xlReady()) return;
+async function _xlSave(wb, name) {
+  const buf = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+/* โลโก้ที่ใช้บนใบ PDF — โหลดไม่ได้ก็ข้าม ไม่ให้ส่งออกล้ม */
+async function _xlLogo() {
+  try {
+    const blob = await fetch('logo.jpg', { cache: 'force-cache' }).then(r => { if (!r.ok) throw 0; return r.blob(); });
+    const url = URL.createObjectURL(blob);
+    const dim = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = rej; im.src = url; });
+    URL.revokeObjectURL(url);
+    const base64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+    const k = Math.min(110 / dim.w, 52 / dim.h);
+    return { base64, ext: /png/i.test(blob.type) ? 'png' : 'jpeg', w: Math.round(dim.w * k), h: Math.round(dim.h * k) };
+  } catch (e) { return null; }
+}
+const _XL_FONT = 'Tahoma';
+const _XL_BORDER = { top: { style: 'thin', color: { argb: 'FF374151' } }, left: { style: 'thin', color: { argb: 'FF374151' } }, bottom: { style: 'thin', color: { argb: 'FF374151' } }, right: { style: 'thin', color: { argb: 'FF374151' } } };
+const _XL_HEAD_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF0F3' } };
+
+async function _exportTrainingSessionXlsx(info, list, opts) {
   opts = opts || {};
   list = _xlSortPeople(list);
   if (!list.length) { notify('ใบนี้ยังไม่มีรายชื่อ', 'error'); return; }
-  const hasAtt = list.some(e => e.attended);
-  const lab = t => String(t || '').replace(/\s*:\s*$/, '');
-  const aoa = [
-    [info.company || COMPANY_DEFAULTS[0]],
-    [opts.title || 'ทะเบียนรายชื่อผู้เข้าอบรม'],
-    [],
-    [lab(opts.courseLabel || 'หลักสูตร'), info.course || ''],
-  ];
-  if (!opts.noBatch) aoa.push(['รุ่นที่', info.batch || '']);
-  aoa.push(['วันที่', info.date ? fmtDate(info.date) : ''], ['เวลา', info.time ? info.time + ' น.' : ''], ['สถานที่', info.place || ''], [lab(opts.trainerLabel || 'วิทยากร'), info.trainer || ''], []);
-  const head = ['ลำดับ', 'รหัสพนักงาน', 'ชื่อ - นามสกุล', 'ตำแหน่ง', 'สาขา/หน่วยงาน', 'ลายเซ็น'];
-  if (hasAtt) head.push('เช็คชื่อ');
-  aoa.push(head);
-  list.forEach((e, i) => {
-    const row = [i + 1, String(e.empCode || ''), e.name || '', e.position || '', _xlBr(e.branchId), ''];
-    if (hasAtt) row.push(e.attended ? '✓ อบรมแล้ว' : '');
-    aoa.push(row);
-  });
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = [{ wch: 8 }, { wch: 16 }, { wch: 30 }, { wch: 30 }, { wch: 28 }, { wch: 24 }].concat(hasAtt ? [{ wch: 14 }] : []);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'รายชื่อ');
-  const nm = _xlName([opts.title || 'ทะเบียนรายชื่อผู้เข้าอบรม', info.course, info.date].filter(Boolean).join('_')) || 'ทะเบียนรายชื่อ';
-  XLSX.writeFile(wb, nm + '.xlsx');
-  notify('ส่งออก Excel แล้ว (' + list.length + ' คน)');
+  try {
+    await _xlLoad();
+    const hasAtt = list.some(e => e.attended);
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'ระบบบันทึกการสอนงาน';
+    const ws = wb.addWorksheet('รายชื่อ', {
+      pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
+      views: [{ showGridLines: false }],
+    });
+    const widths = [8, 15, 30, 30, 28, 24].concat(hasAtt ? [14] : []);
+    const last = widths.length;
+    ws.columns = widths.map(w => ({ width: w }));
+    const lab = t => String(t || '').replace(/\s*:\s*$/, '');
+    const font = (size, bold, color) => ({ name: _XL_FONT, size, bold: !!bold, color: { argb: color || 'FF111827' } });
+
+    // หัวกระดาษ: โลโก้ซ้าย · ชื่อบริษัทและชื่อเอกสารกลาง
+    ws.getRow(1).height = 30; ws.getRow(2).height = 26; ws.getRow(3).height = 8;
+    ws.mergeCells(1, 3, 1, last); ws.mergeCells(2, 3, 2, last);
+    const co = ws.getCell(1, 3); co.value = info.company || COMPANY_DEFAULTS[0]; co.font = font(16, true); co.alignment = { horizontal: 'center', vertical: 'middle' };
+    const dt = ws.getCell(2, 3); dt.value = opts.title || 'ทะเบียนรายชื่อผู้เข้าอบรม'; dt.font = font(13, true, 'FF4B5563'); dt.alignment = { horizontal: 'center', vertical: 'middle' };
+    const logo = await _xlLogo();
+    if (logo) { const id = wb.addImage({ base64: logo.base64, extension: logo.ext }); ws.addImage(id, { tl: { col: 0.15, row: 0.1 }, ext: { width: logo.w, height: logo.h } }); }
+
+    // ช่องกรอกแบบขีดเส้นใต้ (ป้ายซ้าย · ค่าขวา)
+    const fields = [[lab(opts.courseLabel || 'หลักสูตร'), info.course]];
+    if (!opts.noBatch) fields.push(['รุ่นที่', info.batch]);
+    fields.push(['วันที่', info.date ? fmtDate(info.date) : ''], ['เวลา', info.time ? info.time + ' น.' : ''], ['สถานที่', info.place], [lab(opts.trainerLabel || 'วิทยากร'), info.trainer]);
+    let r = 4;
+    fields.forEach(([k, v]) => {
+      ws.getRow(r).height = 22;
+      ws.mergeCells(r, 1, r, 2); ws.mergeCells(r, 3, r, last);
+      const kc = ws.getCell(r, 1); kc.value = k + ' :'; kc.font = font(11, true); kc.alignment = { horizontal: 'right', vertical: 'middle' };
+      for (let c = 3; c <= last; c++) ws.getCell(r, c).border = { bottom: { style: 'hair', color: { argb: 'FF6B7280' } } };
+      const vc = ws.getCell(r, 3); vc.value = v || ''; vc.font = font(11, true); vc.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+      r++;
+    });
+    ws.getRow(r).height = 10; r++;
+
+    // ตารางรายชื่อ
+    const head = ['ลำดับ', 'รหัสพนักงาน', 'ชื่อ - นามสกุล', 'ตำแหน่ง', 'สาขา/หน่วยงาน', 'ลายเซ็น'].concat(hasAtt ? ['เช็คชื่อ'] : []);
+    const hr = r;
+    ws.getRow(hr).height = 26;
+    head.forEach((h, i) => { const c = ws.getCell(hr, i + 1); c.value = h; c.font = font(11, true); c.fill = _XL_HEAD_FILL; c.border = _XL_BORDER; c.alignment = { horizontal: 'center', vertical: 'middle' }; });
+    list.forEach((e, i) => {
+      const rr = hr + 1 + i;
+      ws.getRow(rr).height = 30;
+      const vals = [i + 1, String(e.empCode || ''), e.name || '', e.position || '', _xlBr(e.branchId), ''].concat(hasAtt ? [e.attended ? '✓ อบรมแล้ว' : ''] : []);
+      vals.forEach((v, k) => {
+        const c = ws.getCell(rr, k + 1); c.value = v; c.border = _XL_BORDER;
+        c.font = font(11, k === 0, k === 0 ? 'FF1D4ED8' : (k === 6 ? 'FF1F7A33' : 'FF111827'));
+        c.alignment = { horizontal: k === 2 ? 'left' : 'center', vertical: 'middle', wrapText: true, indent: k === 2 ? 1 : 0 };
+        if (k === 1) c.numFmt = '@';
+      });
+    });
+    ws.pageSetup.printTitlesRow = hr + ':' + hr;
+    ws.views = [{ showGridLines: false, state: 'frozen', ySplit: hr }];
+    const nm = _xlName([opts.title || 'ทะเบียนรายชื่อผู้เข้าอบรม', info.course, info.date].filter(Boolean).join('_')) || 'ทะเบียนรายชื่อ';
+    await _xlSave(wb, nm + '.xlsx');
+    notify('ส่งออก Excel แล้ว (' + list.length + ' คน)');
+  } catch (e) { notify((e && e.message) || 'ส่งออก Excel ไม่สำเร็จ', 'error'); }
 }
 /* ปุ่ม 📊 ในแถว: แบบร่าง / ใบที่ออกแล้ว / ใบประชุม */
 function _twXlsx(kind, key) {
@@ -15420,45 +15486,64 @@ function _twXlsx(kind, key) {
   const g = _mrAll[key]; if (!g) return;
   return _exportTrainingSessionXlsx(g.info, g.people, MEETING_ROSTER_OPTS);
 }
+/* ตารางข้อมูลล้วน: หัวตารางสีเทา+ตัวหนา · เส้นขอบ · ตรึงหัวตาราง · ตัวกรอง · ตั้งค่าพิมพ์ A4 แนวนอน */
+function _xlDataSheet(wb, name, head, widths, rows) {
+  const ws = wb.addWorksheet(name, {
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
+  ws.columns = widths.map(w => ({ width: w }));
+  ws.getRow(1).height = 28;
+  head.forEach((h, i) => { const c = ws.getCell(1, i + 1); c.value = h; c.font = { name: _XL_FONT, size: 11, bold: true }; c.fill = _XL_HEAD_FILL; c.border = _XL_BORDER; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
+  rows.forEach((row, ri) => {
+    const rr = ri + 2; ws.getRow(rr).height = 22;
+    row.forEach((v, k) => {
+      const c = ws.getCell(rr, k + 1); c.value = v; c.border = _XL_BORDER;
+      c.font = { name: _XL_FONT, size: 11 };
+      c.alignment = { horizontal: typeof v === 'number' ? 'center' : 'left', vertical: 'middle', wrapText: true };
+    });
+  });
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: head.length } };
+  ws.pageSetup.printTitlesRow = '1:1';
+  return ws;
+}
 /* ส่งออกทั้งรายการ (ตามแท็บที่เลือก): ชีต 1 = รายการจัดอบรม · ชีต 2 = รายชื่อผู้เข้าอบรมทุกคนของทุกใบ */
-function _exportTrainingListXlsx() {
-  if (!_xlReady()) return;
+async function _exportTrainingListXlsx() {
   const mrs = _mrAll || [];
   const items = []
     .concat(_twTab === 'issued' ? [] : (_tpDrafts || []).map(d => ({ d, kind: 'draft' })))
     .concat(_twTab === 'draft' ? [] : (_rhRows || []).map(d => ({ d, kind: 'issued' })));
   const mt = _twTab === 'draft' ? [] : mrs;
   if (!items.length && !mt.length) { notify('ยังไม่มีรายการให้ส่งออก', 'error'); return; }
-  const open = (typeof openBranchIds === 'function') ? openBranchIds() : [];
-  const sum = [['ประเภท', 'หลักสูตร / ชื่อประชุม', 'รุ่นที่', 'บริษัท', 'วันที่อบรม', 'เวลา', 'สถานที่', 'วิทยากร / ผู้ดำเนินการ', 'จำนวนคน', 'จำนวนสาขา', 'สถานะ', 'ออกใบเมื่อ', 'ออกโดย']];
-  const ppl = [['ประเภท', 'หลักสูตร / ชื่อประชุม', 'รุ่นที่', 'วันที่อบรม', 'ลำดับ', 'รหัสพนักงาน', 'ชื่อ - นามสกุล', 'ตำแหน่ง', 'สาขา', 'เช็คชื่อ']];
-  const addPeople = (type, name, batch, date, people) => _xlSortPeople(people).forEach((p, i) =>
-    ppl.push([type, name || '', batch || '', date ? fmtDate(date) : '', i + 1, String(p.empCode || ''), p.name || '', p.position || '', _xlBr(p.branchId), type === 'ประชุม' ? '' : (p.attended ? '✓ อบรมแล้ว' : '')]));
-  items.forEach(it => {
-    const d = it.d, n = (d.people || []).length, brs = new Set((d.people || []).map(p => p.branchId).filter(Boolean)).size;
-    let stat;
-    if (it.kind === 'draft') stat = (d.course && d.trainDate && n) ? 'แบบร่าง · พร้อมออกใบ' : 'แบบร่าง · ยังกรอกไม่ครบ';
-    else { const a = _rhAttended(d); stat = !n ? 'ไม่มีรายชื่อ' : !a ? 'ยังไม่ได้เช็คชื่อ' : a === n ? 'อบรมแล้วครบ' : 'อบรมแล้ว ' + a + '/' + n; }
-    sum.push(['หลักสูตร', d.course || '', d.batch || '', d.company || '', d.trainDate ? fmtDate(d.trainDate) : '', d.trainTime || '', d.place || '', d.trainer || '', n, brs, stat,
-      d.issuedAt ? fmtDateTime(d.issuedAt) : '', d.createdBy || '']);
-    addPeople('หลักสูตร', d.course, d.batch, d.trainDate, d.people || []);
-  });
-  mt.forEach(g => {
-    const rows = _mcRows[g.meeting] || {};
-    const done = open.filter(b => rows[b] && rows[b].status === 'done').length;
-    const stat = done && done === open.length ? 'เข้าครบทุกสาขา' : done ? 'เข้าแล้ว ' + done + '/' + open.length + ' สาขา' : 'ทำใบรายชื่อแล้ว';
-    sum.push(['ประชุม', g.info.course || g.meeting, '', g.info.company || '', g.info.date ? fmtDate(g.info.date) : '', g.info.time || '', g.info.place || '', g.info.trainer || '', g.people.length, g.branches.size, stat,
-      g.created_at ? fmtDateTime(g.created_at) : '', '']);
-    addPeople('ประชุม', g.info.course || g.meeting, '', g.info.date, g.people);
-  });
-  const ws1 = XLSX.utils.aoa_to_sheet(sum), ws2 = XLSX.utils.aoa_to_sheet(ppl);
-  ws1['!cols'] = [{ wch: 10 }, { wch: 40 }, { wch: 10 }, { wch: 34 }, { wch: 14 }, { wch: 14 }, { wch: 34 }, { wch: 24 }, { wch: 10 }, { wch: 11 }, { wch: 22 }, { wch: 20 }, { wch: 20 }];
-  ws2['!cols'] = [{ wch: 10 }, { wch: 40 }, { wch: 10 }, { wch: 14 }, { wch: 8 }, { wch: 14 }, { wch: 28 }, { wch: 28 }, { wch: 26 }, { wch: 14 }];
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws1, 'รายการจัดอบรม');
-  XLSX.utils.book_append_sheet(wb, ws2, 'รายชื่อผู้เข้าอบรม');
-  XLSX.writeFile(wb, 'จัดอบรม_' + (_twTab === 'draft' ? 'แบบร่าง_' : _twTab === 'issued' ? 'ออกใบแล้ว_' : '') + new Date().toISOString().slice(0, 10) + '.xlsx');
-  notify('ส่งออก Excel แล้ว (' + (sum.length - 1) + ' รายการ · ' + (ppl.length - 1) + ' รายชื่อ)');
+  try {
+    await _xlLoad();
+    const open = (typeof openBranchIds === 'function') ? openBranchIds() : [];
+    const sum = [], ppl = [];
+    const addPeople = (type, name, batch, date, people) => _xlSortPeople(people).forEach((p, i) =>
+      ppl.push([type, name || '', batch || '', date ? fmtDate(date) : '', i + 1, String(p.empCode || ''), p.name || '', p.position || '', _xlBr(p.branchId), type === 'ประชุม' ? '' : (p.attended ? '✓ อบรมแล้ว' : '')]));
+    items.forEach(it => {
+      const d = it.d, n = (d.people || []).length, brs = new Set((d.people || []).map(p => p.branchId).filter(Boolean)).size;
+      let stat;
+      if (it.kind === 'draft') stat = (d.course && d.trainDate && n) ? 'แบบร่าง · พร้อมออกใบ' : 'แบบร่าง · ยังกรอกไม่ครบ';
+      else { const a = _rhAttended(d); stat = !n ? 'ไม่มีรายชื่อ' : !a ? 'ยังไม่ได้เช็คชื่อ' : a === n ? 'อบรมแล้วครบ' : 'อบรมแล้ว ' + a + '/' + n; }
+      sum.push(['หลักสูตร', d.course || '', d.batch || '', d.company || '', d.trainDate ? fmtDate(d.trainDate) : '', d.trainTime || '', d.place || '', d.trainer || '', n, brs, stat, d.issuedAt ? fmtDateTime(d.issuedAt) : '', d.createdBy || '']);
+      addPeople('หลักสูตร', d.course, d.batch, d.trainDate, d.people || []);
+    });
+    mt.forEach(g => {
+      const rows = _mcRows[g.meeting] || {};
+      const done = open.filter(b => rows[b] && rows[b].status === 'done').length;
+      const stat = done && done === open.length ? 'เข้าครบทุกสาขา' : done ? 'เข้าแล้ว ' + done + '/' + open.length + ' สาขา' : 'ทำใบรายชื่อแล้ว';
+      sum.push(['ประชุม', g.info.course || g.meeting, '', g.info.company || '', g.info.date ? fmtDate(g.info.date) : '', g.info.time || '', g.info.place || '', g.info.trainer || '', g.people.length, g.branches.size, stat, g.created_at ? fmtDateTime(g.created_at) : '', '']);
+      addPeople('ประชุม', g.info.course || g.meeting, '', g.info.date, g.people);
+    });
+    const wb = new ExcelJS.Workbook(); wb.creator = 'ระบบบันทึกการสอนงาน';
+    _xlDataSheet(wb, 'รายการจัดอบรม', ['ประเภท', 'หลักสูตร / ชื่อประชุม', 'รุ่นที่', 'บริษัท', 'วันที่อบรม', 'เวลา', 'สถานที่', 'วิทยากร / ผู้ดำเนินการ', 'จำนวนคน', 'จำนวนสาขา', 'สถานะ', 'ออกใบเมื่อ', 'ออกโดย'],
+      [10, 40, 10, 34, 15, 14, 32, 24, 10, 11, 22, 22, 18], sum);
+    _xlDataSheet(wb, 'รายชื่อผู้เข้าอบรม', ['ประเภท', 'หลักสูตร / ชื่อประชุม', 'รุ่นที่', 'วันที่อบรม', 'ลำดับ', 'รหัสพนักงาน', 'ชื่อ - นามสกุล', 'ตำแหน่ง', 'สาขา', 'เช็คชื่อ'],
+      [10, 40, 10, 15, 8, 15, 30, 30, 28, 14], ppl);
+    await _xlSave(wb, 'จัดอบรม_' + (_twTab === 'draft' ? 'แบบร่าง_' : _twTab === 'issued' ? 'ออกใบแล้ว_' : '') + new Date().toISOString().slice(0, 10) + '.xlsx');
+    notify('ส่งออก Excel แล้ว (' + sum.length + ' รายการ · ' + ppl.length + ' รายชื่อ)');
+  } catch (e) { notify((e && e.message) || 'ส่งออก Excel ไม่สำเร็จ', 'error'); }
 }
 
 // ══════════ ส่งออก PDF: รายชื่อผู้ผ่านหลักสูตร (เลือกหลักสูตร → ดูใครผ่านบ้าง → พิมพ์/บันทึก PDF) ══════════
