@@ -456,6 +456,27 @@
     margin: 0;
   }
 
+  /* เฉลยข้อสอบ (openTrainingQuizKey) */
+  .qk-note { font-size: 12.5px; color: var(--text2); background: var(--surface2); border-radius: 10px; padding: 9px 12px; margin-bottom: 12px; line-height: 1.5; }
+  .qk-run { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
+  .qk-h { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface2); }
+  .qk-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .qk-who b { font-size: 14px; }
+  .qk-who span { font-size: 12px; color: var(--text3); }
+  .qk-sc { font-size: 15px; font-weight: 800; text-align: right; white-space: nowrap; line-height: 1.2; }
+  .qk-sc small { display: block; font-size: 11px; font-weight: 700; }
+  .qk-sc.ok { color: #047857; } .qk-sc.no { color: #B91C1C; }
+  .qk-q { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-top: 1px solid var(--border); }
+  .qk-q.no { background: #FFF7F7; }
+  .qk-ic { flex-shrink: 0; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; background: #047857; }
+  .qk-q.no .qk-ic { background: #B91C1C; }
+  .qk-tx { flex: 1; min-width: 0; }
+  .qk-qq { font-size: 13.5px; font-weight: 600; line-height: 1.5; }
+  .qk-pick { margin-top: 4px; font-size: 12.5px; color: #B91C1C; }
+  .qk-ans { margin-top: 3px; font-size: 12.5px; color: #047857; font-weight: 700; }
+  .qk-old { padding: 13px 14px; font-size: 12.5px; color: var(--text3); border-top: 1px solid var(--border); }
+  .qk-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 5px; padding: 3px 10px; min-height: 28px; border-radius: 999px; border: 1px solid var(--border); background: var(--white); color: var(--text); font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .qk-link:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
   /* Plain-text badges (no background) in Trainings page status/quiz cells */
   .train-table td[data-label="สถานะ"] .badge,
   .train-table td[data-label="ผลสอบ"] .badge,
@@ -10564,6 +10585,7 @@ function _trainTableHtml(d) {
           ? (_qPpl.length
               ? `<span class="badge ${_qPassN === _qPpl.length ? 'badge-green' : (quizLocked ? 'badge-red' : 'badge-yellow')}" style="font-size:10.5px;white-space:nowrap">${quizLocked && _qPassN < _qPpl.length ? '🔒 ' : ''}ผ่าน ${_qPassN}/${_qPpl.length}</span>`
               : `<span class="badge ${bestPct>=80?'badge-green':'badge-red'}" style="font-size:10.5px">${quizLocked?'🔒 '+bestPct+'%':bestPct+'%'}</span>`)
+            + `<br><button type="button" class="qk-link" onclick="openTrainingQuizKey('${t.id}')">🔍 เฉลย</button>`
           : '<span style="color:var(--text4);font-size:11px">—</span>';
         const prog = getSubtopicProgress(t);
         const tStat = t.eval ? (isEvalPass(t.eval.result) ? 'tstat-pass' : 'tstat-fail') : (isEvalDeadlinePassed(t.date) ? 'tstat-fail' : 'tstat-pending');
@@ -11957,6 +11979,46 @@ function _qsQuestionIndex() {
   return m;
 }
 let _qsQIdx = null;
+
+/* เฉลยข้อสอบของบันทึกการสอนนี้ — สาขาเปิดดูได้ทันทีหลังสอบ ทุกครั้งที่สอบ ทุกข้อ
+   ตัวเลือกถูกสลับทุกครั้งที่สอบ จึงไม่แสดงตัวอักษร A–D (ไม่ตรงกับที่คนสอบเห็น) แสดงเป็นข้อความคำตอบแทน */
+function openTrainingQuizKey(trainingId, onlyId) {
+  const t = (DB.trainings || []).find(x => x.id === trainingId) || {};
+  const qi = _qsQuestionIndex();
+  const esc = _escH;
+  let runs = _quizAttemptsFor(trainingId).slice()
+    .sort((a, b) => String(_qrAnswers(b).date || b.date || '').localeCompare(String(_qrAnswers(a).date || a.date || '')));
+  if (onlyId) runs = runs.filter(r => r.id === onlyId);
+  if (!runs.length) { notify('ยังไม่มีผลสอบของบันทึกนี้', 'error'); return; }
+  const who = r => { const e = _qrAnswers(r).empId; if (e != null) return (getEmployee(e) || {}).name || ''; return ((t.traineeIds || []).map(id => (getEmployee(id) || {}).name).filter(Boolean)).join(', '); };
+  const nth = r => { const e = _qrAnswers(r).empId; const all = _quizAttemptsFor(trainingId, e).slice().sort((a, b) => String(_qrAnswers(a).date || a.date || '').localeCompare(String(_qrAnswers(b).date || b.date || ''))); return all.indexOf(r) + 1; };
+  const body = runs.map(r => {
+    const pct = _quizPct(r), ok = pct >= QUIZ_PASS_PCT, a = _qrAnswers(r), items = a.items || [];
+    const when = a.date || r.date ? fmtDateTime(a.date || r.date) : '';
+    return `<div class="qk-run">
+      <div class="qk-h">
+        <div class="qk-who"><b>${esc(who(r) || 'ผู้เรียน')}</b><span>ครั้งที่ ${nth(r)}${when ? ' · ' + esc(when) : ''}</span></div>
+        <div class="qk-sc ${ok ? 'ok' : 'no'}">${r.score != null ? r.score + '/' + r.total + ' · ' : ''}${pct}%<small>${ok ? 'ผ่าน' : 'ไม่ผ่าน'}</small></div>
+      </div>
+      ${!items.length ? `<div class="qk-old">ครั้งนี้สอบก่อนระบบเก็บคำตอบรายข้อ ดูได้แค่คะแนนรวม</div>`
+        : items.map((it, n) => {
+            const q = qi.get(it.uid), opts = (q && q.opts) || {};
+            const pick = opts[it.pick], right = q ? opts[q.ans] : '';
+            return `<div class="qk-q ${it.ok ? 'ok' : 'no'}">
+              <span class="qk-ic">${it.ok ? '✓' : '✕'}</span>
+              <div class="qk-tx">
+                <div class="qk-qq">${n + 1}. ${esc(q ? String(q.q).replace(/^\d+[\.\s]+/, '') : 'ไม่พบคำถามนี้แล้ว (ถูกลบหรือแก้ไข)')}</div>
+                ${it.ok ? '' : `<div class="qk-pick">ตอบ: ${esc(pick || '—')}</div>`}
+                ${right ? `<div class="qk-ans">เฉลย: ${esc(right)}</div>` : ''}
+              </div>
+            </div>`;
+          }).join('')}
+    </div>`;
+  }).join('');
+  showModal('🔍 เฉลยข้อสอบ · ' + esc((MODULES[t.moduleId] || {}).name || t.moduleId || ''), `
+    <div class="qk-note">ข้อสีแดงคือข้อที่ตอบผิด ใช้ทบทวนกับผู้เรียน · เกณฑ์ผ่าน ${QUIZ_PASS_PCT}%</div>${body}`, null, null, 'ปิด');
+  const m = document.querySelector('#modal-overlay .modal'); if (m) m.style.maxWidth = '640px';
+}
 
 function openPersonQuizModal(empId) {
   const e = getEmployee(empId) || {};
@@ -16624,6 +16686,7 @@ function openQuiz(trainingId, empId) {
         <div style="margin-top:20px"><span class="badge ${passed?'badge-green':'badge-red'}" style="font-size:14px;padding:10px 22px">${passed?'✓ ผ่านเกณฑ์':'✗ ไม่ผ่านเกณฑ์ (ต้องได้ 80% ขึ้นไป)'}</span></div>
         ${!passed ? `<div style="margin-top:18px;padding:10px 16px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text2)">${remaining > 0 ? `ทำได้อีก <strong style="color:var(--accent)">${remaining}</strong> ครั้ง (สูงสุด ${QUIZ_MAX_ATTEMPTS} ครั้ง)` : '🔒 ทำครบ ' + QUIZ_MAX_ATTEMPTS + ' ครั้งแล้ว — กรุณาสอนงานพนักงานใหม่อีกครั้ง'}</div>` : ''}
       </div>
+      <div style="text-align:center;margin:-8px 0 14px"><button class="btn btn-outline" onclick="openTrainingQuizKey('${trainingId}','${_qrId}')">🔍 ดูเฉลยรายข้อ</button></div>
       ${_multi ? `<div style="text-align:center;margin:0 0 6px"><b style="font-size:13.5px">${_escH(_empName)}</b><div style="margin-top:12px"><button class="btn btn-accent" onclick="closeModal();setTimeout(()=>_quizChooser(DB.trainings.find(x=>x.id==='${trainingId}')),0)">กลับไปเลือกคนถัดไป →</button></div></div>` : ''}
     `, null, 'ปิด');
   }, 'ส่งคำตอบ');
@@ -21870,7 +21933,7 @@ function renderAdminTrainings() {
         const qAttempts = (DB.quizResults||[]).filter(r => r.trainingId === t.id);
         const bestPct = qAttempts.length ? Math.max(...qAttempts.map(r => r.pct != null ? r.pct : Math.round((r.score||0)/(r.total||1)*100))) : null;
         const quizCell = bestPct != null
-          ? `<span style="font-weight:700;color:${bestPct>=80?'var(--green)':'var(--red)'}">${bestPct}%</span>`
+          ? `<span style="font-weight:700;color:${bestPct>=80?'var(--green)':'var(--red)'}">${bestPct}%</span><br><button type="button" class="qk-link" onclick="openTrainingQuizKey('${t.id}')">🔍 เฉลย</button>`
           : '<span style="color:var(--text4)">—</span>';
         return `<tr>
           <td data-label="วันที่" style="font-size:12.5px;white-space:nowrap">${fmtDateTime(t.date)}</td>
