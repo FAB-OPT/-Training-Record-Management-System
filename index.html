@@ -19677,6 +19677,11 @@ function openPlanItem(grp, itemId, restricted) {
   /* แผนเดิมที่ตั้ง Module ข้ามฝั่งไว้ ต้องเห็น Module นั้นในลิสต์ด้วย ไม่งั้นเปิดมาแล้วช่องว่าง */
   const modOtherSide = !!(it && MODULES[it.moduleId] && MODULES[it.moduleId].group !== want);
   showModal(`${itemId ? 'แก้ไข' : 'เพิ่ม'}แผนการสอน · ${grp === 'kitchen' ? 'ครัว' : 'บริการ'} · ${_ymLabel(ym)}`, `
+    <div style="margin-bottom:14px">
+      <button type="button" class="btn btn-outline" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px" onclick="openManualModal()">
+        📖 ดูหัวข้อการสอนงาน
+      </button>
+    </div>
     ${_cpBatchMode ? '' : `
     <div class="form-full">
       <label class="form-label">ผู้จัดทำแผน <span class="req">*</span></label>
