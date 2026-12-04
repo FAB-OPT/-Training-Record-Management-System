@@ -5798,7 +5798,12 @@ function _initSb() {
 let _trDetailsCol = false;
 function _probeTrDetails() {
   try { SB.from('trainings').select('details').limit(1).then(function (r) { _trDetailsCol = !(r && r.error); }, function () { _trDetailsCol = false; }); } catch (e) { _trDetailsCol = false; }
+  try { SB.from('trainings').select('round_info').limit(1).then(function (r) { _trRoundCol = !(r && r.error); }, function () { _trRoundCol = false; }); } catch (e) { _trRoundCol = false; }
 }
+/* ครั้งที่สอน / ทบทวน ที่ล็อกไว้ตอนบันทึก (คอลัมน์ round_info jsonb · supabase-training-round.sql)
+   ถ้าคำนวณสดอย่างเดียว พอแอดมินลบหรือแก้ผลประเมินของครั้งที่ตก ป้าย "สอนครั้งที่ 2" ของครั้งถัดไปจะหายไปด้วย
+   ยังไม่มีคอลัมน์ = ไม่ส่งช่องนี้ (กันบันทึกพังทั้งแถว) และกลับไปคำนวณสดเหมือนเดิม */
+let _trRoundCol = false;
 
 // camelCase ↔ snake_case mapping per collection (only fields that differ)
 const _SB_TABLE = {
@@ -7786,6 +7791,7 @@ ${EVAL_RESULTS.map(r => `  - ${r.label}${isEvalPass(r.value) ? '  → ผ่า�
 • สอนตามแผนแล้วเพิ่ม/ลดหัวข้อย่อย → แผนอัปเดตหัวข้อย่อยตามที่สอนจริง
 • สอนหัวข้อที่ผู้เรียนเคยสอนแล้ว (ครั้งก่อนไม่ตก) → ป็อปอัพถามยืนยันว่าเป็นการสอนทบทวน + ป้าย "🔁 ทบทวน" · แต่ถ้าครั้งก่อนประเมินไม่ผ่านหรือสอบตก การสอนใหม่ **ไม่ใช่ทบทวน** นับเป็น "↻ สอนครั้งที่ 2" (3, 4 ตามลำดับ)
 • ต้องสอนใหม่ = ประเมินไม่ผ่าน (ระดับ 1-2) หรือสอบไม่ผ่านครบ ${QUIZ_MAX_ATTEMPTS} ครั้ง
+• สอนหัวข้อที่ผู้เรียนเคยประเมินไม่ผ่าน → ป็อปอัพถามยืนยันว่าเป็นการสอนครั้งที่เท่าไร (ทั้งตอนบันทึกการสอนและตอนทำแผน) + ป้าย "↻ สอนครั้งที่ N" · ป้ายนี้และป้ายทบทวนล็อกไว้ตอนบันทึก ลบ/แก้ผลประเมินของครั้งก่อนภายหลังป้ายไม่หาย
 • มุมมอง "รายครั้ง" / "รายบุคคล" · แท็บสถานะ ทั้งหมด/รอประเมิน/ประเมินแล้ว/หมดเวลาประเมิน · มือถือกดปุ่ม ⚙ ตัวกรอง
 
 **การล็อกหลังสอนตามแผน (บัญชีสาขา)**
@@ -8742,11 +8748,11 @@ function showEvalExpiredWarning(trainingId) {
    คำนวณจากข้อมูลจริงทุกครั้ง ไม่ต้องเก็บแฟล็กเพิ่ม (ตาราง trainings ไม่มีคอลัมน์ให้เก็บ) — บันทึกเก่าก็ติดป้ายย้อนหลังได้ */
 function isReviewTraining(t) {
   if (!t || !t.moduleId || !(t.subtopics || []).length || !(t.traineeIds || []).length) return false;
-  return _teachRound(t).review;
+  return _teachRoundShown(t).review;
 }
 const reviewBadge = t => {
   if (!t || !(t.subtopics || []).length || !(t.traineeIds || []).length) return '';
-  const r = _teachRound(t);
+  const r = _teachRoundShown(t);
   return (r.review ? ' <span class="badge" style="font-size:10.5px;background:#E0F2FE;color:#0369A1;font-weight:700;white-space:nowrap" title="สอนหัวข้อที่เคยสอนไปแล้ว">🔁 ทบทวน</span>' : '') +
     (r.round > 1 ? ` <span class="badge" style="font-size:10.5px;background:#FFEDD5;color:#C2410C;font-weight:700;white-space:nowrap" title="สอนซ้ำเพราะครั้งก่อนประเมินหรือข้อสอบไม่ผ่าน — ไม่ใช่การทบทวน">↻ สอนครั้งที่ ${r.round}</span>` : '');
 };
@@ -10732,6 +10738,7 @@ function openAddTraining() {
       const _nt={id:genId('T'),branchId:bid,date,moduleId,subtopics,traineeIds,trainerName:trainer,eval:null};
       if (moduleNeedsTrack(moduleId)) _nt.track = _selectedTrack;
       if (_trDetailsCol) _nt.details = details;
+      _teachRoundFreeze(_nt);
       DB.trainings.push(_nt);
       gsSave('trainings', _nt.id, _nt);
       try { _syncPlanFromTraining(_nt, _planVal); } catch (e) { console.warn('syncPlan', e); }
@@ -10744,7 +10751,9 @@ function openAddTraining() {
       const subs = _reviewSubs(id, moduleId, subtopics);
       return subs.length ? `<b>${_escH((getEmployee(id) || {}).name || id)}</b> · ${subs.map(_escH).join(', ')}` : null;
     }).filter(Boolean);
-    const proceed = () => { if (dupLines.length) _confirmReviewTopics(dupLines, doSave); else doSave(); };
+    const _rt = _reteachInfo(traineeIds, moduleId, subtopics, new Date(date));
+    const _review = () => { if (dupLines.length) _confirmReviewTopics(dupLines, doSave); else doSave(); };
+    const proceed = () => { if (_rt.lines.length) _confirmReteach(_rt, _review); else _review(); };
     const planSel = document.getElementById('tr-from-plan');
     if (_coachingReady && (!planSel || planSel.value === '__none')) _confirmNoPlan(proceed); else proceed();
   }, 'ยืนยันการสอน');
@@ -10777,7 +10786,7 @@ function _confirmReviewTopics(lines, onYes, opts) {
   ov.innerHTML = `<div class="modal" style="max-width:420px">
     <div class="modal-body" style="padding:24px">
       <div style="display:flex;gap:14px;align-items:flex-start">
-        <div style="width:44px;height:44px;border-radius:50%;background:var(--accent-light);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">🔁</div>
+        <div style="width:44px;height:44px;border-radius:50%;background:var(--accent-light);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">${opts.icon || '🔁'}</div>
         <div style="flex:1;min-width:0">
           <div class="pop-title" style="margin-bottom:6px">${opts.title || 'มีหัวข้อที่เคยสอนไปแล้ว'}</div>
           <div style="font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:8px">${lines.join('<br>')}</div>
@@ -10787,7 +10796,7 @@ function _confirmReviewTopics(lines, onYes, opts) {
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" id="rc-no">ยกเลิก กลับไปแก้ไข</button>
-      <button class="btn btn-navy" id="rc-yes">ยืนยัน ทบทวน</button>
+      <button class="btn btn-navy" id="rc-yes">${opts.yes || 'ยืนยัน ทบทวน'}</button>
     </div>
   </div>`;
   document.body.appendChild(ov);
@@ -12518,7 +12527,10 @@ function openEditTraining(id) {
     const _oldIds = (t.traineeIds || []).slice(), _linked = _linkedPlanItemIds(t), _oldMod = t.moduleId;   // ก่อนแก้ — ใช้หาแผนที่ผูกกันอยู่
     t.trainerName=trainer; t.traineeIds=traineeIds;
     try { _syncPlanLearnersAfterEdit(t, _oldIds, _linked); } catch (e) { console.warn('syncPlanLearners', e); }
+    const _rk = x => JSON.stringify([x.date, x.moduleId, [...(x.subtopics || [])].sort(), [...(x.traineeIds || [])].sort()]);
+    const _rkOld = _rk(Object.assign({}, t, { traineeIds: _oldIds }));
     if (!restricted) { t.date=date; t.moduleId=moduleId; t.subtopics=subtopics; if (_trDetailsCol) t.details=details; }
+    if (_rk(t) !== _rkOld || !t.roundInfo) _teachRoundFreeze(t);
     if (!restricted && moduleId !== _oldMod && _linked.ids.length) _linked.ids.forEach(id => { try { _syncPlanFromTraining(t, _linked.ym + '|' + id); } catch (e) { console.warn('syncPlanModule', e); } });
     if(isAnyAdminRole()) markEvalEdited(t);   /* แอดมินแก้ของสาขา ต้องมีร่องรอยว่าใครแก้ */
     gsSave('trainings', t.id, t);
@@ -19571,6 +19583,37 @@ function _teachHistory(empId, moduleId, sub, before, excludeId) {
 function _reviewSubs(empId, moduleId, subs, before, excludeId) {
   return (subs || []).filter(sub => { const h = _teachHistory(empId, moduleId, sub, before, excludeId); return h.n > 0 && !h.allFailed; });
 }
+/* ค่าที่ใช้แสดง: ล็อกไว้ตอนบันทึกแล้วใช้ค่านั้น (ไม่เปลี่ยนตามการลบ/แก้ผลประเมินของครั้งก่อน) · ไม่มีค่าที่ล็อกไว้ = คำนวณสด */
+function _teachRoundShown(t) {
+  const f = t && t.roundInfo;
+  if (f && typeof f === 'object' && Number(f.round) >= 1) return { round: Number(f.round), review: !!f.review };
+  return _teachRound(t);
+}
+function _teachRoundFreeze(t) {
+  if (!_trRoundCol || !t) return;
+  const r = _teachRound(t);
+  t.roundInfo = { round: r.round, review: !!r.review, at: new Date().toISOString() };
+}
+/* หัวข้อที่ผู้เรียนเคยประเมิน/สอบไม่ผ่านทุกครั้งที่สอน → ครั้งนี้คือการสอนใหม่ครั้งที่เท่าไร (ใช้ถามยืนยันก่อนบันทึก) */
+function _reteachInfo(empIds, moduleId, subs, before, excludeId) {
+  let round = 1; const lines = [];
+  (empIds || []).forEach(id => {
+    const hit = [];
+    (subs || []).forEach(sub => {
+      const h = _teachHistory(id, moduleId, sub, before, excludeId);
+      if (h.n > 0 && h.allFailed) { hit.push(sub); round = Math.max(round, h.n + 1); }
+    });
+    if (hit.length) lines.push(`<b>${_escH((getEmployee(id) || {}).name || id)}</b> · ${hit.map(_escH).join(', ')}`);
+  });
+  return { round, lines };
+}
+function _confirmReteach(info, onYes) {
+  _confirmReviewTopics(info.lines, onYes, {
+    icon: '↻', title: 'ผู้เรียนเคยประเมินไม่ผ่านหัวข้อนี้',
+    question: 'ครั้งนี้เป็นการสอนครั้งที่ ' + info.round + ' (สอนใหม่หลังไม่ผ่าน) ใช่หรือไม่?',
+    yes: 'ยืนยัน สอนครั้งที่ ' + info.round
+  });
+}
 /* บันทึกการสอนนี้เป็นครั้งที่เท่าไร + มีหัวข้อทบทวนไหม */
 function _teachRound(t) {
   let round = 1, review = false;
@@ -19799,6 +19842,15 @@ function openPlanItem(grp, itemId, restricted) {
       }).filter(Boolean);
       return dupLines;
     })();
+    const _rtPlan = (() => {
+      const _ownIds = _tg.map(t => t.id);
+      const _before = _tg.length ? new Date(Math.min(..._tg.map(t => new Date(t.date || 0).getTime()))) : null;
+      return _reteachInfo(empIds, moduleId, subtopics, _before, _ownIds);
+    })();
+    if (!window._cpRoundOk && !window._cpReviewOk && !unchanged && _rtPlan.lines.length) {
+      _confirmReteach(_rtPlan, () => { window._cpRoundOk = true; try { modalConfirm(); } finally { window._cpRoundOk = false; } });
+      return;
+    }
     if (!window._cpReviewOk && !unchanged && _histLines.length) {
       _confirmReviewTopics(_histLines, () => { window._cpReviewOk = true; try { modalConfirm(); } finally { window._cpReviewOk = false; } });
       return;
