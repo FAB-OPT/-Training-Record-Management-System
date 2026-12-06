@@ -10790,8 +10790,9 @@ function _confirmReviewTopics(lines, onYes, opts) {
         <div style="width:44px;height:44px;border-radius:50%;background:var(--accent-light);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">${opts.icon || '🔁'}</div>
         <div style="flex:1;min-width:0">
           <div class="pop-title" style="margin-bottom:6px">${opts.title || 'มีหัวข้อที่เคยสอนไปแล้ว'}</div>
-          <div style="font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:8px">${lines.join('<br>')}</div>
-          <div style="font-size:13.5px;font-weight:700;color:var(--text)">${opts.question || 'ครั้งนี้เป็นการสอนทบทวนใช่หรือไม่?'}</div>
+          <div style="font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:10px">${lines.join('<br>')}</div>
+          ${opts.note ? `<div style="font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:var(--surface2)">${opts.note}</div>` : ''}
+          <div style="font-size:14px;font-weight:700;color:var(--text);line-height:1.6">${opts.question || 'ครั้งนี้เป็นการสอนทบทวนใช่หรือไม่?'}</div>
         </div>
       </div>
     </div>
@@ -16329,7 +16330,8 @@ function _confirmEvalFail(t, lines, onYes) {
   const next = ((_teachRoundShown(t) || {}).round || 1) + 1;
   _confirmReviewTopics(lines, onYes, {
     icon: '⚠️', title: 'ผลประเมินไม่ผ่าน',
-    question: 'ผลระดับ 1-2 นับเป็นไม่ผ่าน ผู้เรียนต้องสอนหัวข้อนี้ใหม่ (สอนครั้งที่ ' + next + ') ยืนยันบันทึกผลนี้ใช่หรือไม่?',
+    note: 'ระดับ 1-2 นับเป็น<b>ไม่ผ่าน</b><br>ผู้เรียนต้องสอนหัวข้อนี้ใหม่ เป็น<b>การสอนครั้งที่ ' + next + '</b>',
+    question: 'ยืนยันบันทึกผลนี้ใช่หรือไม่?',
     yes: 'ยืนยัน ไม่ผ่าน'
   });
 }
@@ -19649,7 +19651,8 @@ function _reteachInfo(empIds, moduleId, subs, before, excludeId) {
 function _confirmReteach(info, onYes) {
   _confirmReviewTopics(info.lines, onYes, {
     icon: '↻', title: 'ผู้เรียนเคยประเมินไม่ผ่านหัวข้อนี้',
-    question: 'ครั้งนี้เป็นการสอนครั้งที่ ' + info.round + ' (สอนใหม่หลังไม่ผ่าน) ใช่หรือไม่?',
+    note: 'ครั้งก่อนประเมินหรือสอบไม่ผ่าน ครั้งนี้จึงเป็นการสอนใหม่',
+    question: 'ครั้งนี้เป็นการสอนครั้งที่ ' + info.round + ' ใช่หรือไม่?',
     yes: 'ยืนยัน สอนครั้งที่ ' + info.round
   });
 }
