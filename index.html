@@ -7791,6 +7791,7 @@ ${EVAL_RESULTS.map(r => `  - ${r.label}${isEvalPass(r.value) ? '  → ผ่า�
 • สอนตามแผนแล้วเพิ่ม/ลดหัวข้อย่อย → แผนอัปเดตหัวข้อย่อยตามที่สอนจริง
 • สอนหัวข้อที่ผู้เรียนเคยสอนแล้ว (ครั้งก่อนไม่ตก) → ป็อปอัพถามยืนยันว่าเป็นการสอนทบทวน + ป้าย "🔁 ทบทวน" · แต่ถ้าครั้งก่อนประเมินไม่ผ่านหรือสอบตก การสอนใหม่ **ไม่ใช่ทบทวน** นับเป็น "↻ สอนครั้งที่ 2" (3, 4 ตามลำดับ)
 • ต้องสอนใหม่ = ประเมินไม่ผ่าน (ระดับ 1-2) หรือสอบไม่ผ่านครบ ${QUIZ_MAX_ATTEMPTS} ครั้ง
+• บันทึกผลประเมินระดับ 1-2 (ประเมินครั้งแรก หรือแอดมินแก้ผลเป็นระดับ 1-2) → ป็อปอัพยืนยันว่าไม่ผ่านและต้องสอนใหม่ก่อนบันทึก
 • สอนหัวข้อที่ผู้เรียนเคยประเมินไม่ผ่าน → ป็อปอัพถามยืนยันว่าเป็นการสอนครั้งที่เท่าไร (ทั้งตอนบันทึกการสอนและตอนทำแผน) + ป้าย "↻ สอนครั้งที่ N" · ป้ายนี้และป้ายทบทวนล็อกไว้ตอนบันทึก ลบ/แก้ผลประเมินของครั้งก่อนภายหลังป้ายไม่หาย
 • มุมมอง "รายครั้ง" / "รายบุคคล" · แท็บสถานะ ทั้งหมด/รอประเมิน/ประเมินแล้ว/หมดเวลาประเมิน · มือถือกดปุ่ม ⚙ ตัวกรอง
 
@@ -12430,22 +12431,31 @@ function openEditEval(id) {
     if (multi) {
       const prev = {}; Object.keys(cur.byPerson || {}).forEach(k => { prev[k] = cur.byPerson[k].evalDate; });
       const byPerson = _peCollect(_tr, prev); if (!byPerson) return;
-      t.eval = Object.assign({}, cur, _evalAggregate(byPerson, _tr.map(e => e.id)), { byPerson });
-      markEvalEdited(t);
-      gsSave('trainings', t.id, t);
-      closeModal(); showPage(currentPage); notify('แก้ผลการประเมินแล้ว');
+      const go = () => {
+        t.eval = Object.assign({}, cur, _evalAggregate(byPerson, _tr.map(e => e.id)), { byPerson });
+        markEvalEdited(t);
+        gsSave('trainings', t.id, t);
+        closeModal(); showPage(currentPage); notify('แก้ผลการประเมินแล้ว');
+      };
+      const fl = _evalFailLines(t, byPerson, null, cur.byPerson || {});
+      if (fl.length) _confirmEvalFail(t, fl, go); else go();
       return;
     }
     if (!selectedEvalMethod) { notify('กรุณาเลือกวิธีการประเมิน', 'error'); return; }
     if (!selectedEvalResult) { notify('กรุณาเลือกผลการประเมิน', 'error'); return; }
-    t.eval = Object.assign({}, cur, {
+    const ev = Object.assign({}, cur, {
       method: selectedEvalMethod,
       result: selectedEvalResult,
       note: (document.getElementById('eval-note') || {}).value || ''
     });
-    markEvalEdited(t);
-    gsSave('trainings', t.id, t);
-    closeModal(); showPage(currentPage); notify('แก้ผลการประเมินแล้ว');
+    const go = () => {
+      t.eval = ev;
+      markEvalEdited(t);
+      gsSave('trainings', t.id, t);
+      closeModal(); showPage(currentPage); notify('แก้ผลการประเมินแล้ว');
+    };
+    const fl = _evalFailLines(t, null, ev.result, cur);
+    if (fl.length) _confirmEvalFail(t, fl, go); else go();
   }, 'บันทึกการแก้ไข');
 }
 
@@ -16303,6 +16313,26 @@ function downloadCourseHistoryTemplate() {
 
 // ==================== EVALUATIONS (merged into renderTrainings) ====================
 
+/* ผลประเมินระดับ 1-2 = ไม่ผ่าน → ผู้เรียนต้องสอนใหม่ · ถามยืนยันก่อนบันทึก (ทั้งประเมินครั้งแรกและแอดมินแก้ผล)
+   กันกดเลือกระดับผิดแล้วบันทึกไปเลย เพราะผลไม่ผ่านทำให้ต้องสอนหัวข้อนั้นซ้ำ */
+function _evalFailLines(t, byPerson, single, prev) {
+  const lab = v => _escH(getEvalResultLabel(v));
+  if (byPerson) return Object.keys(byPerson).filter(id => !isEvalPass(byPerson[id].result) && !(prev && prev[id] && String(prev[id].result) === String(byPerson[id].result)))
+    .map(id => `<b>${_escH((getEmployee(id) || {}).name || id)}</b> · ${lab(byPerson[id].result)}`);
+  if (single && !isEvalPass(single) && !(prev && String(prev.result) === String(single))) {
+    const names = (t.traineeIds || []).map(id => (getEmployee(id) || {}).name).filter(Boolean).map(_escH).join(', ') || '—';
+    return [`<b>${names}</b> · ${lab(single)}`];
+  }
+  return [];
+}
+function _confirmEvalFail(t, lines, onYes) {
+  const next = ((_teachRoundShown(t) || {}).round || 1) + 1;
+  _confirmReviewTopics(lines, onYes, {
+    icon: '⚠️', title: 'ผลประเมินไม่ผ่าน',
+    question: 'ผลระดับ 1-2 นับเป็นไม่ผ่าน ผู้เรียนต้องสอนหัวข้อนี้ใหม่ (สอนครั้งที่ ' + next + ') ยืนยันบันทึกผลนี้ใช่หรือไม่?',
+    yes: 'ยืนยัน ไม่ผ่าน'
+  });
+}
 function openEvalModal(trainingId) {
   const t = DB.trainings.find(t=>t.id===trainingId); if(!t) return;
   selectedEvalMethod=''; selectedEvalResult='';
@@ -16380,19 +16410,28 @@ function openEvalModal(trainingId) {
   `, () => {
     if (multi) {
       const byPerson = _peCollect(trainees, null); if (!byPerson) return;
-      t.eval = Object.assign({ evalDate: new Date().toISOString() }, _evalAggregate(byPerson, trainees.map(e => e.id)), { byPerson });
-      gsSave('trainings', t.id, t);
-      closeModal(); showPage('trainings'); notify('บันทึกผลการประเมินรายบุคคลสำเร็จ');
-      setTimeout(() => promptQuizAfterEval(t.id), 400);
+      const go = () => {
+        t.eval = Object.assign({ evalDate: new Date().toISOString() }, _evalAggregate(byPerson, trainees.map(e => e.id)), { byPerson });
+        gsSave('trainings', t.id, t);
+        closeModal(); showPage('trainings'); notify('บันทึกผลการประเมินรายบุคคลสำเร็จ');
+        setTimeout(() => promptQuizAfterEval(t.id), 400);
+      };
+      const fl = _evalFailLines(t, byPerson);
+      if (fl.length) _confirmEvalFail(t, fl, go); else go();
       return;
     }
     if(!selectedEvalMethod){notify('กรุณาเลือกวิธีการประเมิน','error');return;}
     if(!selectedEvalResult){notify('กรุณาเลือกผลการประเมิน','error');return;}
-    t.eval = {method:selectedEvalMethod,result:selectedEvalResult,evalDate:new Date().toISOString(),note:document.getElementById('eval-note').value};
-    gsSave('trainings', t.id, t);
-    closeModal(); showPage('trainings'); notify('บันทึกผลการประเมินสำเร็จ');
-    // ประเมินเสร็จแล้วข้อสอบจะปลดล็อก — เด้งถามให้ทำต่อทันที
-    setTimeout(() => promptQuizAfterEval(t.id), 400);
+    const ev = {method:selectedEvalMethod,result:selectedEvalResult,evalDate:new Date().toISOString(),note:document.getElementById('eval-note').value};
+    const go = () => {
+      t.eval = ev;
+      gsSave('trainings', t.id, t);
+      closeModal(); showPage('trainings'); notify('บันทึกผลการประเมินสำเร็จ');
+      // ประเมินเสร็จแล้วข้อสอบจะปลดล็อก — เด้งถามให้ทำต่อทันที
+      setTimeout(() => promptQuizAfterEval(t.id), 400);
+    };
+    const fl = _evalFailLines(t, null, ev.result);
+    if (fl.length) _confirmEvalFail(t, fl, go); else go();
   }, 'บันทึกผล');
 }
 
