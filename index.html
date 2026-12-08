@@ -3335,6 +3335,8 @@ body.admin-user .btn-navy{background:var(--primary)}
   .po-dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
   .po-bc { color: var(--accent); font-weight: 800; }
   .po-bn { flex: 1; min-width: 0; }
+  .po-chips .badge { font-size: 15px; padding: 6px 14px; border-radius: 999px; font-weight: 800; }
+  .po-bm { display: block; font-size: 12.5px; font-weight: 500; color: var(--text3); margin-top: 2px; }
   .po-ack { background: #2563EB; color: #fff; border-radius: 999px; min-width: 24px; height: 24px; display: grid; place-items: center; font-size: 13px; font-weight: 800; padding: 0 7px; }
   .po-detail { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px 26px; min-height: 360px; }
   .po-dh { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
@@ -20859,6 +20861,11 @@ function _planPick(bid) {
   const box = document.getElementById('po-md');
   if (box) box.innerHTML = _planMdInner(_planMdBids, _planMonth || _ymNow());
 }
+/* วัน-เวลาที่สาขาจัดทำแผน (ข้อแรกสุด / ข้อล่าสุด) · ข้อเก่าที่ไม่มีเวลาเก็บไว้ข้าม */
+function _planMadeRange(items) {
+  const ts = (items || []).map(it => it.createdAt).filter(x => x && !isNaN(new Date(x))).sort();
+  return ts.length ? { first: ts[0], last: ts[ts.length - 1] } : null;
+}
 function _planMdInner(bids, ym) {
   if (!bids.includes(_planSel)) _planSel = bids.find(b => (getCoachingPlan(b, ym).items || []).length) || bids[0] || '';
   const ackBy = {};
@@ -20866,9 +20873,10 @@ function _planMdInner(bids, ym) {
   const list = bids.map(bid => {
     const items = getCoachingPlan(bid, ym).items || [];
     const nm = String((BRANCH_MASTER[bid] || {}).name || bid).replace(bid + ' ', '');
+    const mr = _planMadeRange(items);
     return `<div class="po-bi${bid === _planSel ? ' on' : ''}" onclick="_planPick('${bid}')">
       <span class="po-dot" style="background:${items.length ? '#22C55E' : '#F59E0B'}"></span>
-      <b class="po-bc">${bid}</b><span class="po-bn">${_escH(nm)}</span>
+      <b class="po-bc">${bid}</b><span class="po-bn">${_escH(nm)}${mr ? `<small class="po-bm">จัดทำ ${_escH(fmtDateTime(mr.first))}</small>` : ''}</span>
       ${ackBy[bid] ? `<span class="po-ack">${ackBy[bid]}</span>` : ''}</div>`;
   }).join('');
   const bid = _planSel;
@@ -20880,7 +20888,11 @@ function _planMdInner(bids, ym) {
     const dn = arr => arr.filter(it => _planItemDone(bid, ym, it)).length;
     const n = ackBy[bid] || 0;
     detail = `<div class="po-dh"><span class="po-bc" style="font-size:22px">${bid}</span><b style="font-size:22px">${_escH(nm)}</b><span style="flex:1"></span>${n ? `<button class="btn btn-accent" style="font-size:16px;padding:10px 20px" onclick="_ackBranchPlan('${bid}')">✅ รับทราบ (${n})</button>` : (items.length ? '<span class="badge badge-green" style="font-size:14.5px;padding:6px 14px">รับทราบแล้ว</span>' : '')}</div>
-      ${items.length ? `<div class="po-chips"><span class="po-chip" style="background:#FDEAEA;color:#B91C1C">ครัว ${dn(k)}/${k.length}</span><span class="po-chip" style="background:#E6F6EC;color:#15803D">บริการ ${dn(sv)}/${sv.length}</span><span class="po-chip" style="background:#F1F2F5;color:#4B5563">สอนแล้ว ${items.length - a.notYet.length}/${items.length}</span></div>${_planItemDetailListHtml(bid, ym, items)}`
+      ${items.length ? `<div class="po-chips"><span class="po-chip" style="background:#FDEAEA;color:#B91C1C">ครัว ${dn(k)}/${k.length}</span><span class="po-chip" style="background:#E6F6EC;color:#15803D">บริการ ${dn(sv)}/${sv.length}</span><span class="po-chip" style="background:#F1F2F5;color:#4B5563">สอนแล้ว ${items.length - a.notYet.length}/${items.length}</span>${(() => {
+        const mr = _planMadeRange(items); if (!mr) return '';
+        const pp = _punctOf(ym, mr.first);
+        return `<span class="po-chip" style="background:#FFF3E8;color:#C2410C">🧑‍💼 จัดทำ ${_escH(fmtDateTime(mr.first))}${fmtDateTime(mr.last) !== fmtDateTime(mr.first) ? ' · ล่าสุด ' + _escH(fmtDateTime(mr.last)) : ''}</span>${pp && pp.k !== 'wait' ? _punctBadge(pp, 'ทำแผน') : ''}`;
+      })()}</div>${_planItemDetailListHtml(bid, ym, items)}`
       : `<div class="po-empty"><div style="font-size:44px">📭</div><div style="font-size:20px;font-weight:800;margin-top:8px;color:#B45309">สาขานี้ยังไม่วางแผนเดือนนี้</div><div style="margin-top:6px;color:var(--text3);font-size:16px">เมื่อสาขาวางแผน แผนจะขึ้นที่นี่ให้รับทราบ</div></div>`}`;
   }
   return `<div class="po-list">${list}</div><div class="po-detail">${detail}</div>`;
@@ -20997,7 +21009,8 @@ function renderAdminPlanOverview() {
     const chip = taughtAll ? '<span class="badge badge-green">✓ สอนครบ</span>' : _punctBadge(r.pp, 'ทำแผน');
     const madeTs = r.a.items.map(it => it.createdAt).filter(x => x && !isNaN(new Date(x))).sort();
     return '<div class="po3-rw"><span class="po3-dot" style="background:' + (planned ? 'var(--green)' : '#B45309') + '"></span>' +
-      '<div class="po3-br"><b style="color:var(--accent)">' + r.bid + '</b> ' + _escH(r.name) + '<div class="po3-mut">' + _escH(_nick(r.bid)) + '</div></div>' +
+      '<div class="po3-br"><b style="color:var(--accent)">' + r.bid + '</b> ' + _escH(r.name) + '<div class="po3-mut">' + _escH(_nick(r.bid)) + '</div>' +
+        (madeTs.length ? '<div class="po3-mut po3-mob">จัดทำ ' + _escH(fmtDateTime(madeTs[0])) + '</div>' : '') + '</div>' +
       '<div class="po3-x">' + (planned ? 'ครัว ' + (r.k ? r.kd + '/' + r.k : '—') + ' · บริการ ' + (r.s ? r.sd + '/' + r.s : '—') + (r.a.notYet.length ? '<div class="po3-mut">ยังไม่สอน ' + r.a.notYet.length + '</div>' : '') : '<span class="po3-mut">ยังไม่วางแผน</span>') + '</div>' +
       '<div class="po3-x">' + (planned ? 'วางแผน ' + dates(r) + (madeTs.length ? '<div class="po3-mut">จัดทำ ' + _escH(fmtDateTime(madeTs[0])) + '</div>' : '') : '<span class="po3-mut">—</span>') + '</div>' +
       '<div class="po3-x">' + (r.a.off.length ? '<span class="badge badge-yellow" title="บันทึกการสอนนอกแผน">' + r.a.off.length + ' นอกแผน</span>' : '<span class="po3-mut">—</span>') + '</div>' +
@@ -21014,6 +21027,7 @@ function renderAdminPlanOverview() {
     '.po3-tabs{display:flex;gap:4px;border-bottom:2px solid var(--border);overflow-x:auto;margin-bottom:6px}.po3-tabs button{font:800 14px inherit;font-family:inherit;border:0;background:none;padding:11px 15px;cursor:pointer;color:var(--text2);white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-2px}.po3-tabs button.on{color:var(--text);border-color:var(--accent)}.po3-tabs i{font-style:normal;font-size:12px;background:var(--surface2);border-radius:99px;padding:1px 9px;margin-left:5px}.po3-tabs button.on i{background:var(--accent);color:#fff}' +
     '.po3-rw{display:grid;grid-template-columns:12px minmax(0,1.7fr) minmax(0,1.2fr) minmax(0,1.3fr) 92px 270px;gap:12px;align-items:center;padding:11px 6px;border-top:1px solid var(--border)}.po3-list.bz .po3-rw{grid-template-columns:12px minmax(0,1.7fr) minmax(0,1.2fr) minmax(0,1.3fr) 200px}' +
     '.po3-rw:first-child{border-top:0}.po3-dot{width:11px;height:11px;border-radius:50%}.po3-br{font-size:15px}.po3-mut{font-size:12.5px;color:var(--text3)}.po3-x{font-size:14px}.po3-end{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}' +
+    '.po3-mob{display:none}@media(max-width:860px){.po3-mob{display:block}}' +
     '@media(max-width:860px){.po3-rw,.po3-list.bz .po3-rw{grid-template-columns:12px minmax(0,1fr) auto}.po3-x{display:none}.po3-end .badge:not(.badge-green){display:none}}' +
     '</style>' +
     '<div class="po2-big"><div class="po2-c"><div class="po2-l">สาขาที่วางแผนแล้ว</div><div class="po2-n">' + withPlan + '<small>/' + bids.length + ' สาขา</small></div><div class="po2-bar"><i style="width:' + _pctP + '%;background:var(--accent)"></i></div><div class="po2-s">' + _pctP + '% · ' + (_noPlanBranches ? 'ยังไม่ทำแผน ' + _noPlanBranches + ' สาขา' : 'ครบทุกสาขา') + ' · ล่าช้า ' + (_planLateN + _planMissN) + '</div></div>' +
