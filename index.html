@@ -677,6 +677,27 @@
     transform: rotate(90deg);
   }
   .modal-body { padding: 26px 28px; overflow-y: auto; flex: 1; }
+  /* ป็อปอัพยืนยันแบบแถบหัวสี (ผลประเมินไม่ผ่าน = แดง · สอนครั้งที่ N = ส้ม) */
+  .cs-modal { max-width: 440px !important; }
+  .cs-hd { display: flex; gap: 14px; align-items: center; padding: 22px 24px 20px; color: #fff; }
+  .cs-hd.red { background: linear-gradient(135deg, #EF4444 0%, #B91C1C 100%); }
+  .cs-hd.org { background: linear-gradient(135deg, #FF8A4A 0%, #E8590C 100%); }
+  .cs-ic { width: 46px; height: 46px; border-radius: 14px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+  .cs-t { font-size: 20px; font-weight: 800; letter-spacing: -0.35px; line-height: 1.25; }
+  .cs-s { font-size: 12.5px; font-weight: 500; opacity: 0.92; margin-top: 3px; line-height: 1.5; }
+  .cs-bd { padding: 8px 24px 20px; overflow-y: auto; }
+  .cs-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px dashed var(--border); font-size: 13.5px; }
+  .cs-row > span { color: var(--text3); font-size: 12.5px; flex-shrink: 0; }
+  .cs-row > b { text-align: right; font-weight: 700; line-height: 1.5; min-width: 0; }
+  .cs-row.cs-stack { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .cs-row.cs-stack > b { text-align: left; font-weight: 600; color: var(--text2); font-size: 13px; }
+  .cs-row > span.cs-who { color: var(--text); font-size: 13.5px; font-weight: 700; }
+  .cs-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .cs-chip.red { background: #FEF2F2; color: #991B1B; }
+  .cs-chip.org { background: #FFEDD5; color: #C2410C; }
+  .cs-q { font-size: 14.5px; font-weight: 700; line-height: 1.6; margin-top: 14px; }
+  .cs-modal .btn-cs-red { background: #DC2626 !important; color: #fff; box-shadow: 0 6px 16px rgba(220,38,38,0.28); }
+  @media (max-width: 768px) { .cs-modal { max-width: none !important; } .cs-hd { padding: 20px; } .cs-bd { padding: 6px 20px 18px; } }
   .modal-footer {
     padding: 16px 28px;
     border-top: 1px solid var(--border);
@@ -16317,23 +16338,43 @@ function downloadCourseHistoryTemplate() {
 /* ผลประเมินระดับ 1-2 = ไม่ผ่าน → ผู้เรียนต้องสอนใหม่ · ถามยืนยันก่อนบันทึก (ทั้งประเมินครั้งแรกและแอดมินแก้ผล)
    กันกดเลือกระดับผิดแล้วบันทึกไปเลย เพราะผลไม่ผ่านทำให้ต้องสอนหัวข้อนั้นซ้ำ */
 function _evalFailLines(t, byPerson, single, prev) {
-  const lab = v => _escH(getEvalResultLabel(v));
   if (byPerson) return Object.keys(byPerson).filter(id => !isEvalPass(byPerson[id].result) && !(prev && prev[id] && String(prev[id].result) === String(byPerson[id].result)))
-    .map(id => `<b>${_escH((getEmployee(id) || {}).name || id)}</b> · ${lab(byPerson[id].result)}`);
+    .map(id => ({ name: (getEmployee(id) || {}).name || id, result: byPerson[id].result }));
   if (single && !isEvalPass(single) && !(prev && String(prev.result) === String(single))) {
-    const names = (t.traineeIds || []).map(id => (getEmployee(id) || {}).name).filter(Boolean).map(_escH).join(', ') || '—';
-    return [`<b>${names}</b> · ${lab(single)}`];
+    const names = (t.traineeIds || []).map(id => (getEmployee(id) || {}).name).filter(Boolean).join(', ') || '—';
+    return [{ name: names, result: single }];
   }
   return [];
 }
-function _confirmEvalFail(t, lines, onYes) {
+/* ป็อปอัพยืนยันแบบแถบหัวสี — rows = [[หัวข้อ, ค่า(html)]] · ยกเลิก = กลับไปฟอร์มเดิม ข้อมูลไม่หาย */
+function _confirmSheet(o, onYes) {
+  const old = document.getElementById('review-confirm-overlay'); if (old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'review-confirm-overlay'; ov.className = 'modal-overlay open'; ov.style.zIndex = '10000';
+  ov.innerHTML = `<div class="modal cs-modal">
+    <div class="cs-hd ${o.tone}"><div class="cs-ic">${o.icon}</div><div style="min-width:0"><div class="cs-t">${o.title}</div><div class="cs-s">${o.sub}</div></div></div>
+    <div class="cs-bd">
+      ${o.rows.map(r => `<div class="cs-row${r[2] === 'stack' ? ' cs-stack' : ''}"><span${r[3] ? ' class="cs-who"' : ''}>${r[0]}</span><b>${r[1]}</b></div>`).join('')}
+      <div class="cs-q">${o.question}</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" id="rc-no">ยกเลิก กลับไปแก้ไข</button>
+      <button class="btn btn-navy ${o.yesCls || ''}" id="rc-yes">${o.yes}</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('#rc-no').onclick = () => ov.remove();
+  ov.querySelector('#rc-yes').onclick = () => { ov.remove(); onYes(); };
+}
+function _confirmEvalFail(t, fails, onYes) {
   const next = ((_teachRoundShown(t) || {}).round || 1) + 1;
-  _confirmReviewTopics(lines, onYes, {
-    icon: '⚠️', title: 'ผลประเมินไม่ผ่าน',
-    note: 'ระดับ 1-2 นับเป็น<b>ไม่ผ่าน</b><br>ผู้เรียนต้องสอนหัวข้อนี้ใหม่ เป็น<b>การสอนครั้งที่ ' + next + '</b>',
-    question: 'ยืนยันบันทึกผลนี้ใช่หรือไม่?',
-    yes: 'ยืนยัน ไม่ผ่าน'
-  });
+  const chip = v => `<span class="cs-chip red" title="${_escH(getEvalResultLabel(v))}">ระดับ ${_escH(v)} · ไม่ผ่าน</span>`;
+  const rows = fails.length === 1
+    ? [['ผู้เรียน', _escH(fails[0].name)], ['ผลประเมิน', chip(fails[0].result)]]
+    : fails.map(f => [_escH(f.name), chip(f.result), '', true]);
+  rows.push(['ต่อจากนี้', `<span class="cs-chip org">↻ สอนครั้งที่ ${next}</span>`]);
+  _confirmSheet({ tone: 'red', icon: '⚠️', title: 'ผลประเมินไม่ผ่าน', sub: 'ตรวจก่อนบันทึก ผลนี้ทำให้ต้องสอนใหม่',
+    rows, question: 'ยืนยันบันทึกผลนี้ใช่หรือไม่?', yes: 'ยืนยัน ไม่ผ่าน', yesCls: 'btn-cs-red' }, onYes);
 }
 function openEvalModal(trainingId) {
   const t = DB.trainings.find(t=>t.id===trainingId); if(!t) return;
@@ -19380,7 +19421,7 @@ function renderCoachingPlanPanel(bid) {
           <div class="cp-item-notes">
             ${it.details ? `<span class="cp-item-note" style="flex-basis:100%;color:var(--text2);line-height:1.5">📋 <b>รายละเอียด</b> ${_escH(it.details)}</span>` : ''}
             ${it.note ? `<span class="cp-item-note">📝 ${_escH(it.note)}</span>` : ''}
-            ${it.createdBy ? `<span class="cp-item-note">🧑‍💼 จัดทำโดย ${_escH(it.createdBy)}</span>` : ''}
+            ${it.createdBy || it.createdAt ? `<span class="cp-item-note">🧑‍💼 จัดทำ${it.createdBy ? 'โดย ' + _escH(it.createdBy) : ''}${it.createdAt && !isNaN(new Date(it.createdAt)) ? ' · ' + _escH(fmtDateTime(it.createdAt)) : ''}</span>` : ''}
             ${it.bzmAckBy ? `<span class="cp-item-note" style="color:var(--green);font-weight:600">✅ BZM ${_escH(it.bzmAckBy)} รับทราบแล้ว ${_escH(fmtDateTime(it.bzmAckAt))}</span>` : ''}
           </div>
           <div class="cp-item-actions">
@@ -19644,17 +19685,15 @@ function _reteachInfo(empIds, moduleId, subs, before, excludeId) {
       const h = _teachHistory(id, moduleId, sub, before, excludeId);
       if (h.n > 0 && h.allFailed) { hit.push(sub); round = Math.max(round, h.n + 1); }
     });
-    if (hit.length) lines.push(`<b>${_escH((getEmployee(id) || {}).name || id)}</b> · ${hit.map(_escH).join(', ')}`);
+    if (hit.length) lines.push({ name: (getEmployee(id) || {}).name || id, subs: hit });
   });
   return { round, lines };
 }
 function _confirmReteach(info, onYes) {
-  _confirmReviewTopics(info.lines, onYes, {
-    icon: '↻', title: 'ผู้เรียนเคยประเมินไม่ผ่านหัวข้อนี้',
-    note: 'ครั้งก่อนประเมินหรือสอบไม่ผ่าน ครั้งนี้จึงเป็นการสอนใหม่',
-    question: 'ครั้งนี้เป็นการสอนครั้งที่ ' + info.round + ' ใช่หรือไม่?',
-    yes: 'ยืนยัน สอนครั้งที่ ' + info.round
-  });
+  const rows = info.lines.map(l => [_escH(l.name), l.subs.map(x => '• ' + _escH(x)).join('<br>'), 'stack', true]);
+  rows.push(['ครั้งนี้', `<span class="cs-chip org">↻ สอนครั้งที่ ${info.round}</span>`]);
+  _confirmSheet({ tone: 'org', icon: '↻', title: 'สอนใหม่หลังไม่ผ่าน', sub: 'ผู้เรียนเคยประเมินหรือสอบไม่ผ่านหัวข้อนี้',
+    rows, question: 'ครั้งนี้เป็นการสอนครั้งที่ ' + info.round + ' ใช่หรือไม่?', yes: 'ยืนยัน สอนครั้งที่ ' + info.round }, onYes);
 }
 /* บันทึกการสอนนี้เป็นครั้งที่เท่าไร + มีหัวข้อทบทวนไหม */
 function _teachRound(t) {
