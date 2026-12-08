@@ -18114,12 +18114,13 @@ function _admSetTab(k) {
 function _admDashMount() {
   if (!window._admLegacyHtml) return;
   const L = document.createElement('div'); L.innerHTML = window._admLegacyHtml; window._admLegacyHtml = '';
+  const host = document.querySelector('.ad2');   // CSS ของการ์ดเดิมอยู่ใน <style> ของ HTML เดิม ต้องย้ายตามมาด้วย ไม่งั้นการ์ดเสียทรง
+  if (host) L.querySelectorAll('style').forEach(st => host.appendChild(st));
   const cards = re => [...L.querySelectorAll('.card-title, .adm-card-title')].filter(x => re.test(x.textContent)).map(x => x.closest('.adm-card, .card')).filter(Boolean);
   const put = (k, re) => { const p = document.querySelector(`.ad2-panel[data-k="${k}"] .ad2-grid`); if (p) cards(re).forEach(c => { c.style.margin = '0'; p.appendChild(c); }); };
   put('emp', /ข้อมูลพนักงาน|แยกตามตำแหน่ง/);
   put('cal', /สรุปการสอนรายเดือน/);
   put('mod', /ผลประเมินตาม Module/);
-  put('recent', /บันทึกการสอนล่าสุด|ผลประเมินล่าสุด/);
 }
 function _admBranchStats(bids, rtWait) {
   const ym = _ymNow(), now = _bkkParts(), prevYm = _ymShift(ym, -1);
@@ -18235,6 +18236,25 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
   </table></div>
   ${bids.length > 12 ? `<button type="button" class="btn btn-sm btn-outline ad2-morebtn" onclick="_admBrAll=!_admBrAll;this.previousElementSibling.classList.toggle('all',_admBrAll);this.textContent=_admBrAll?'ย่อ':'ดูทั้งหมด ${bids.length} สาขา'">${_admBrAll ? 'ย่อ' : 'ดูทั้งหมด ' + bids.length + ' สาขา'}</button>` : ''}`;
 
+  /* ---- แท็บ: ล่าสุด (สองรายการหน้าตาเดียวกัน) ---- */
+  const accS = new Set(bids);
+  const nm = t => (t.traineeIds || []).map(id => (getEmployee(id) || {}).name).filter(Boolean).map(_escH).join(', ') || '—';
+  const chip = t => !t.eval ? '<span class="ad2-chip wait">รอประเมิน</span>'
+    : isEvalPass(t.eval.result) ? `<span class="ad2-chip ok">${_escH(getEvalResultShort(t.eval.result))}</span>`
+    : `<span class="ad2-chip bad">ไม่ผ่าน · ระดับ ${_escH(t.eval.result)}</span>`;
+  const dd = iso => { const d = new Date(iso); return isNaN(d) ? '<b>—</b>' : `<b>${d.getDate()}</b><span>${d.toLocaleDateString('th-TH', { month: 'short' })}</span>`; };
+  const li = (t, when, sub) => `<li onclick="viewTraining('${t.id}')"><div class="ad2-dt">${dd(when)}</div>
+      <div class="ad2-lm"><div class="ad2-lt">${_escH((MODULES[t.moduleId] || {}).name || t.moduleId)}</div><div class="ad2-ls">${sub}</div></div>${chip(t)}</li>`;
+  const inAcc = (DB.trainings || []).filter(t => accS.has(t.branchId));
+  const recentTr = inAcc.slice().sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || ''))).slice(0, 10);
+  const recentEv = inAcc.filter(t => t.eval && t.eval.evalDate).sort((a, b) => String(b.eval.evalDate).localeCompare(String(a.eval.evalDate))).slice(0, 10);
+  const recentHtml = `<div class="ad2-grid">
+    <div class="card ad2-list"><div class="ad2-lh">บันทึกการสอนล่าสุด<button type="button" class="btn btn-sm btn-outline" onclick="showPage('admin-trainings')">ดูทั้งหมด</button></div>
+      <ul>${recentTr.map(t => li(t, t.date, `<b>${_escH(t.branchId)}</b> · ${nm(t)} · ผู้สอน ${_escH(t.trainerName || '—')}`)).join('') || '<li class="ad2-empty">ยังไม่มีบันทึก</li>'}</ul></div>
+    <div class="card ad2-list"><div class="ad2-lh">ผลประเมินล่าสุด<button type="button" class="btn btn-sm btn-outline" onclick="_adminTrainFilter='done';showPage('admin-trainings')">ดูทั้งหมด</button></div>
+      <ul>${recentEv.map(t => li(t, t.eval.evalDate, `<b>${_escH(t.branchId)}</b> · ${nm(t)} · ${_escH(String(t.eval.method || '').split('=')[1] || t.eval.method || '—').trim()} · ${_escH(new Date(t.eval.evalDate).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }))}`)).join('') || '<li class="ad2-empty">ยังไม่มีผลประเมิน</li>'}</ul></div>
+  </div>`;
+
   const tabs = [['zone', 'โซน'], ['branch', 'สาขา'], ['mod', 'ผลตาม Module'], ['emp', 'พนักงาน'], ['cal', 'ปฏิทินการสอน'], ['recent', 'ล่าสุด']];
   if (!tabs.some(t => t[0] === _admDashTab)) _admDashTab = 'zone';
   const panel = (k, inner) => `<div class="ad2-panel${k === _admDashTab ? ' on' : ''}" data-k="${k}">${inner}</div>`;
@@ -18242,7 +18262,7 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
   return `<style>
     .ad2-sec{margin-bottom:18px}
     .ad2-h{font-size:14px;font-weight:800;color:var(--text);margin:0 2px 8px}.ad2-h span{font-weight:500;color:var(--text3);margin-left:6px;font-size:12.5px}
-    .ad2-acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+    .ad2-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
     .ad2-act{position:relative;text-align:left;font-family:inherit;background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:10px;padding:11px 30px 11px 13px;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-height:44px;touch-action:manipulation;transition:transform .08s}
     .ad2-act:hover{border-color:var(--border2);background:var(--surface2)}.ad2-act:active{transform:scale(.98)}
     .ad2-act.hot{border-left-color:var(--accent)}.ad2-act.hot b{color:var(--accent)}
@@ -18266,9 +18286,25 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
     .ad2-note{font-size:12.5px;color:var(--text3);margin:0 2px 8px}
     .ad2-panel[data-k="cal"] .ad2-grid{max-width:820px}
     .ad2-brwrap:not(.all) .ad2-more{display:none}.ad2-morebtn{margin-top:10px}
+    .ad2{max-width:1480px}
+    .ad2-pad{padding:6px 18px 14px;margin:0}
+    .ad2-panel .ad2-grid > .card,.ad2-panel .ad2-grid > .adm-card{margin:0}
+    .ad2-list{padding:0;margin:0;overflow:hidden}
+    .ad2-lh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--border);font-size:15px;font-weight:800;color:var(--text)}
+    .ad2-list ul{list-style:none;margin:0;padding:0}
+    .ad2-list li{display:flex;align-items:center;gap:12px;padding:11px 18px;border-top:1px solid var(--border);cursor:pointer}
+    .ad2-list li:first-child{border-top:0}.ad2-list li:hover{background:var(--surface2)}
+    .ad2-dt{width:42px;flex-shrink:0;text-align:center;line-height:1.05;border-radius:8px;background:var(--surface2);padding:6px 0}
+    .ad2-dt b{display:block;font-size:17px;font-weight:800;color:var(--text)}.ad2-dt span{font-size:11px;color:var(--text3)}
+    .ad2-lm{flex:1;min-width:0}.ad2-lt{font-size:14px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ad2-ls{font-size:12.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ad2-ls b{color:var(--accent)}
+    .ad2-chip{flex-shrink:0;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
+    .ad2-chip.ok{background:var(--green-light);color:var(--green)}.ad2-chip.bad{background:var(--red-light);color:var(--red)}.ad2-chip.wait{background:var(--surface2);color:var(--text3)}
+    .ad2-empty{color:var(--text3);justify-content:center;cursor:default}
     @media(max-width:1100px){.ad2-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:640px){.ad2-acts{grid-template-columns:1fr 1fr;gap:8px}.ad2-act b{font-size:22px}.ad2-kpis{grid-template-columns:1fr 1fr;gap:8px}.ad2-kv{font-size:23px}.ad2-k:last-child{grid-column:1/-1}}
   </style>
+  <div class="ad2">
   <div class="page-hero">
     <div class="page-hero-body">
       <div class="page-hero-title">${heroTitle}</div>
@@ -18279,16 +18315,16 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
   ${_empToFix && _empToFix.length ? `<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px">⚠ พบพนักงาน <strong>${_empToFix.length} คน</strong> ที่ไม่มี ID ใน Sheets — ระบบกำหนด ID ให้อัตโนมัติแล้ว กรุณาเปิด Google Sheets → sheet <strong>employees</strong> แล้วลบแถวที่คอลัมน์ <code>id</code> ว่างออก (แถวเก่า) จากนั้นกด Sync</div>` : ''}
   ${actHtml}
   ${kpiHtml}
-  <section class="card ad2-card">
+  <section class="ad2-card">
     <div class="ad2-tabs" role="tablist">${tabs.map(t => `<button type="button" role="tab" data-k="${t[0]}" class="${t[0] === _admDashTab ? 'on' : ''}" onclick="_admSetTab('${t[0]}')">${t[1]}</button>`).join('')}</div>
-    ${panel('zone', zoneHtml)}
-    ${panel('branch', brHtml)}
+    ${panel('zone', `<div class="card ad2-pad">${zoneHtml}</div>`)}
+    ${panel('branch', `<div class="card ad2-pad">${brHtml}</div>`)}
     ${panel('mod', '<div class="ad2-grid"></div>')}
     ${panel('emp', '<div class="ad2-grid"></div>')}
     ${panel('cal', '<div class="ad2-grid"></div>')}
-    ${panel('recent', '<div class="ad2-grid"></div>')}
+    ${panel('recent', recentHtml)}
   </section>
-  `;
+  </div>`;
 }
 
 let _adminBranchSummaryShowAll = false;
