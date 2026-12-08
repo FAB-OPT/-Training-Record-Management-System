@@ -8363,9 +8363,10 @@ function showPage(page) {
   };
   if (page !== 'admin-dashboard') _viewBranchOverride = null;
   if (pages[page]) document.getElementById('main-content').innerHTML = pages[page]();
+  if (page === 'admin-dashboard' && window._admDashV2) _admDashMount();
   /* ของใหม่ที่ admin ต้องเห็น — แทรกหลังหัวหน้าของหน้านั้น ไม่ต้องรื้อแม่แบบเดิม */
   if (currentUser?.type === 'admin') {
-    const extra = page === 'admin-dashboard' ? renderAdminTickets() + renderAdminTransferCard()
+    const extra = (page === 'admin-dashboard' && !window._admDashV2) ? renderAdminTickets() + renderAdminTransferCard()
                 : (page === 'admin-trainings' && isExecRole()) ? renderAdminPlanOverview() : '';
     if (extra) {
       const main = document.getElementById('main-content');
@@ -9974,6 +9975,7 @@ function _commitAddEmployeeCore(bid, empCode, name, pos, start, st) {
 function _empCodeError(e, newCode) {
   if (!newCode) return 'กรุณาใส่รหัสพนักงาน';
   const norm = v => String(v || '').toLowerCase().replace(/\s+/g, '');
+  if (norm(newCode) === norm(e.empCode)) return '';   // รหัสเดิม ไม่ได้แก้ → ไม่ต้องเช็ก (แก้ช่องอื่นของรายการที่ซ้ำอยู่แล้วได้)
   const dup = Object.values(DB.employees).flat().find(x => x.id !== e.id && norm(x.empCode) && norm(x.empCode) === norm(newCode));
   return dup ? 'รหัส ' + newCode + ' ซ้ำกับ ' + dup.name + ' — ตรวจรหัสอีกครั้ง' : '';
 }
@@ -18082,6 +18084,8 @@ function renderAdminDashboard() {
   const dashHtml = renderDashboard().replace(/<div class="page-hero[^"]*">[\s\S]*?<\/div>\s*<\/div>/, '');
   // For the system view, append per-branch summary + per-module results below
   const extra = isSystem ? renderAdminSystemExtras() : '';
+  window._admDashV2 = isSystem;
+  if (isSystem) return _admDash2(branchOpts, heroTitle, dashHtml + extra);
   return `
   <div class="page-hero">
     <div class="page-hero-body">
@@ -18094,6 +18098,196 @@ function renderAdminDashboard() {
   ${_empToFix&&_empToFix.length?`<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px">⚠ พบพนักงาน <strong>${_empToFix.length} คน</strong> ที่ไม่มี ID ใน Sheets — ระบบกำหนด ID ให้อัตโนมัติแล้ว กรุณาเปิด Google Sheets → sheet <strong>employees</strong> แล้วลบแถวที่คอลัมน์ <code>id</code> ว่างออก (แถวเก่า) จากนั้นกด Sync</div>`:''}
   ${dashHtml}
   ${extra}
+  `;
+}
+
+/* ===== แดชบอร์ดแอดมิน (มุมมองทั้งระบบ / ทั้งโซน) =====
+   ลำดับตามสิ่งที่ต้องทำก่อน: งานที่ต้องจัดการ (กดไปหน้านั้นได้เลย) → ตัวเลขเดือนนี้เทียบช่วงเดียวกันเดือนก่อน
+   → รายละเอียดรวมไว้ในแท็บ แทนการเรียงการ์ดยาวลงไปเกือบ 5 หน้าจอ
+   การ์ดเดิม (ข้อมูลพนักงาน ปฏิทิน ผลตาม Module ล่าสุด) ยังเป็นโค้ดเดิม แค่ย้ายเข้าแท็บหลังวาดเสร็จ */
+let _admDashTab = 'zone', _admBrAll = false;
+function _admSetTab(k) {
+  _admDashTab = k;
+  document.querySelectorAll('.ad2-tabs button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  document.querySelectorAll('.ad2-panel').forEach(p => p.classList.toggle('on', p.dataset.k === k));
+}
+function _admDashMount() {
+  if (!window._admLegacyHtml) return;
+  const L = document.createElement('div'); L.innerHTML = window._admLegacyHtml; window._admLegacyHtml = '';
+  const cards = re => [...L.querySelectorAll('.card-title, .adm-card-title')].filter(x => re.test(x.textContent)).map(x => x.closest('.adm-card, .card')).filter(Boolean);
+  const put = (k, re) => { const p = document.querySelector(`.ad2-panel[data-k="${k}"] .ad2-grid`); if (p) cards(re).forEach(c => { c.style.margin = '0'; p.appendChild(c); }); };
+  put('emp', /ข้อมูลพนักงาน|แยกตามตำแหน่ง/);
+  put('cal', /สรุปการสอนรายเดือน/);
+  put('mod', /ผลประเมินตาม Module/);
+  put('recent', /บันทึกการสอนล่าสุด|ผลประเมินล่าสุด/);
+}
+function _admBranchStats(bids, rtWait) {
+  const ym = _ymNow(), now = _bkkParts(), prevYm = _ymShift(ym, -1);
+  const st = {};
+  bids.forEach(b => st[b] = { emp: 0, trM: 0, trPrev: 0, last: '', pend: 0, evM: 0, passM: 0, wait: 0, ppl: new Set(),
+    roster: _branchUpdatesReady ? !!_firstBranchUpdateIn(b, ym) : null,
+    plan: _coachingReady ? !!((getCoachingPlan(b, ym) || {}).items || []).length : null });
+  bids.forEach(b => { st[b].emp = getBranchEmployees(b).filter(e => e.status === 'active').length; });
+  (DB.trainings || []).forEach(t => {
+    const x = st[t.branchId]; if (!x) return;
+    const d = t.date || '';
+    if (d > x.last) x.last = d;
+    const tym = _ymOf(d);
+    if (tym === ym) { x.trM++; (t.traineeIds || []).forEach(id => x.ppl.add(id)); }
+    else if (tym === prevYm && new Date(d).getDate() <= now.d) x.trPrev++;
+    if (!t.eval && !isEvalDeadlinePassed(t.date)) x.pend++;
+    if (t.eval && _ymOf(t.eval.evalDate || '') === ym) { x.evM++; if (isEvalPass(t.eval.result)) x.passM++; }
+  });
+  (rtWait || []).forEach(w => { const x = st[w.t.branchId]; if (x) x.wait++; });
+  return st;
+}
+function _admDash2(branchOpts, heroTitle, legacyHtml) {
+  const bids = getAccessibleBranches().filter(b => BRANCH_MASTER[b]).slice().sort();
+  const ym = _ymNow(), mLabel = _ymLabel(ym);
+  const w = _adminWork();
+  const z = _zoneDeadlineAlerts(bids);
+  const _rb = _rtBranch; _rtBranch = ''; let rt = { wait: [] }; try { rt = _reteachData(); } catch (e) { console.warn('reteach', e); } _rtBranch = _rb;
+  const dupN = _canFixEmpDups() ? _empDupGroups().length : null;
+  const st = _admBranchStats(bids, rt.wait);
+  const S = k => bids.reduce((n, b) => n + (typeof st[b][k] === 'number' ? st[b][k] : 0), 0);
+  const ppl = new Set(); bids.forEach(b => st[b].ppl.forEach(id => ppl.add(id)));
+  const activeEmps = bids.flatMap(b => getBranchEmployees(b).filter(e => e.status === 'active'));
+  const grpN = g => activeEmps.filter(e => getPositionGroup(e.position) === g).length;
+  const trM = S('trM'), trPrev = S('trPrev'), evM = S('evM'), passM = S('passM');
+  const brActive = bids.filter(b => st[b].trM).length;
+  const today = new Date().toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+
+  /* ---- งานที่ต้องจัดการ ---- */
+  const late14 = rt.wait.filter(x => x.days > 14).length;
+  const rosterLeft = _branchUpdatesReady ? bids.filter(b => !st[b].roster).length : null;
+  const planLeft = _coachingReady ? bids.filter(b => !st[b].plan).length : null;
+  const dl = (() => { const n = _bkkParts().d; return n > BU_DEADLINE_DAY ? 'เลยกำหนดวันที่ ' + BU_DEADLINE_DAY + ' แล้ว' : 'กำหนดวันที่ ' + BU_DEADLINE_DAY + ' · เหลือ ' + (BU_DEADLINE_DAY - n) + ' วัน'; })();
+  const pastDl = _bkkParts().d > BU_DEADLINE_DAY;
+  const acts = [
+    isAdminRole() ? { n: w.xfers.length, hot: true, l: 'คำขอย้ายสาขา', s: 'รออนุมัติ', go: "showPage('admin-transfers')" } : null,
+    { n: w.pending.length, l: 'รอประเมินผล', s: w.dueSoon.length ? 'ใกล้หมดเวลา ' + w.dueSoon.length : 'ยังอยู่ในเวลา', hot: w.dueSoon.length > 0, go: "_adminTrainFilter='pending';showPage('admin-trainings')" },
+    { n: w.expired.length, l: 'หมดเวลาประเมิน', s: 'เดือนนี้และเดือนก่อน', go: "_adminTrainFilter='expired';showPage('admin-trainings')" },
+    { n: rt.wait.length, l: 'รอสอนใหม่', s: late14 ? 'ค้างเกิน 14 วัน ' + late14 : 'ประเมิน/สอบไม่ผ่าน', hot: late14 > 0, go: "showPage('admin-reteach')" },
+    rosterLeft == null ? null : { n: rosterLeft, l: 'ยังไม่อัพเดทรายชื่อ', s: dl, hot: pastDl, unit: 'สาขา', go: isAdminRole() ? "showPage('admin-branch-updates')" : "showPage('exec-alerts')" },
+    planLeft == null ? null : { n: planLeft, l: 'ยังไม่ทำแผนการสอน', s: dl, hot: pastDl, unit: 'สาขา', go: "showPage('admin-plan-overview')" },
+    dupN == null ? null : { n: dupN, l: 'รายชื่อพนักงานซ้ำ', s: 'กลุ่มที่ต้องลบหรือรวม', go: "showPage('admin-emp-dups')" },
+    { n: w.cases.length, l: 'เคสจากสาขา', s: w.casesNew.length ? 'ยังไม่ตอบ ' + w.casesNew.length : 'ตอบครบแล้ว', hot: w.casesNew.length > 0, go: "showPage('admin-cases')" },
+  ].filter(Boolean);
+  const open = acts.filter(a => a.n), clear = acts.filter(a => !a.n);
+  const actHtml = `<section class="ad2-sec">
+    <div class="ad2-h">ต้องจัดการ <span>${open.length ? open.reduce((n, a) => n + a.n, 0).toLocaleString('en-US') + ' รายการ · กดเพื่อไปที่หน้านั้น' : 'ไม่มีงานค้าง'}</span></div>
+    ${open.length ? `<div class="ad2-acts">${open.map(a => `<button type="button" class="ad2-act${a.hot ? ' hot' : ''}" onclick="${a.go}">
+        <b>${a.n.toLocaleString('en-US')}${a.unit ? `<small>${a.unit}</small>` : ''}</b><span class="ad2-al">${a.l}</span><span class="ad2-as">${_escH(a.s)}</span><i>›</i></button>`).join('')}</div>` : ''}
+    ${clear.length ? `<div class="ad2-clear">✓ เคลียร์แล้ว: ${clear.map(a => a.l).join(' · ')}</div>` : ''}
+  </section>`;
+
+  /* ---- เดือนนี้ ---- */
+  const delta = trPrev ? Math.round((trM - trPrev) / trPrev * 100) : null;
+  const kpi = (l, v, sub, tone) => `<div class="ad2-k"><div class="ad2-kl">${l}</div><div class="ad2-kv"${tone ? ` style="color:${tone}"` : ''}>${v}</div><div class="ad2-ks">${sub}</div></div>`;
+  const kpiHtml = `<section class="ad2-sec">
+    <div class="ad2-h">${mLabel} <span>ถึงวันนี้ · เทียบช่วงเดียวกันของเดือนก่อน</span></div>
+    <div class="ad2-kpis">
+      ${kpi('บันทึกการสอน', trM.toLocaleString('en-US'), delta == null ? 'เดือนก่อน 0' : `<b style="color:${delta >= 0 ? 'var(--green)' : 'var(--red)'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}%</b> จาก ${trPrev}`)}
+      ${kpi('ผู้เรียน', ppl.size.toLocaleString('en-US') + '<small> คน</small>', activeEmps.length ? Math.round(ppl.size / activeEmps.length * 100) + '% ของพนักงาน' : '—')}
+      ${kpi('สาขาที่มีการสอน', brActive + '<small>/' + bids.length + '</small>', bids.length - brActive ? 'ยังไม่มีการสอน ' + (bids.length - brActive) + ' สาขา' : 'ครบทุกสาขา')}
+      ${kpi('ผ่านประเมิน', evM ? Math.round(passM / evM * 100) + '%' : '—', 'ประเมินเดือนนี้ ' + evM + ' รายการ', evM && passM / evM < 0.8 ? 'var(--red)' : '')}
+      ${kpi('พนักงาน', activeEmps.length.toLocaleString('en-US') + '<small> คน</small>', 'บริการ ' + grpN('พนักงานบริการ') + ' · ครัว ' + grpN('พนักงานครัว') + ' · ผจก. ' + grpN('ทีมผู้จัดการสาขา'))}
+    </div>
+  </section>`;
+
+  /* ---- แท็บ: โซน ---- */
+  const zones = {};
+  bids.forEach(b => { const k = BRANCH_MASTER[b].manager || 'ไม่ระบุเขต'; (zones[k] = zones[k] || []).push(b); });
+  const pct = (a, b) => b ? Math.round(a / b * 100) : null;
+  const bar = (p, color) => p == null ? '<span class="ad2-mut">—</span>' : `<span class="ad2-bar"><i style="width:${p}%;background:${color}"></i></span><b>${p}%</b>`;
+  const zRows = Object.keys(zones).map(k => {
+    const L = zones[k], sum = f => L.reduce((n, b) => n + st[b][f], 0);
+    const ev = sum('evM'), ps = sum('passM');
+    return { k, nick: _bcNick(k).nick, n: L.length, emp: sum('emp'), trM: sum('trM'), act: L.filter(b => st[b].trM).length,
+      pass: pct(ps, ev), pend: sum('pend'), wait: sum('wait'),
+      roster: _branchUpdatesReady ? L.filter(b => st[b].roster).length : null, plan: _coachingReady ? L.filter(b => st[b].plan).length : null };
+  }).sort((a, b) => b.trM - a.trM);
+  const fr = (a, n) => a == null ? '<span class="ad2-mut">—</span>' : `<b style="color:${a === n ? 'var(--green)' : 'var(--text)'}">${a}</b><span class="ad2-mut">/${n}</span>`;
+  const zoneHtml = `<div class="table-wrap"><table class="cards-on-mobile ad2-t">
+    <thead><tr><th>โซน</th><th>สาขา</th><th>พนักงาน</th><th>สอนเดือนนี้</th><th>สาขาที่สอนแล้ว</th><th>ผ่านประเมิน</th><th>รอประเมิน</th><th>รอสอนใหม่</th><th>อัพเดทรายชื่อ</th><th>ทำแผน</th></tr></thead>
+    <tbody>${zRows.map(r => `<tr>
+      <td data-label="โซน"><b>${_escH(r.nick)}</b></td><td data-label="สาขา">${r.n}</td><td data-label="พนักงาน">${r.emp}</td>
+      <td data-label="สอนเดือนนี้"><b>${r.trM}</b></td><td data-label="สาขาที่สอนแล้ว">${fr(r.act, r.n)}</td>
+      <td data-label="ผ่านประเมิน" class="ad2-pc">${bar(r.pass, r.pass != null && r.pass < 80 ? 'var(--red)' : 'var(--green)')}</td>
+      <td data-label="รอประเมิน">${r.pend || '<span class="ad2-mut">0</span>'}</td>
+      <td data-label="รอสอนใหม่">${r.wait ? `<b style="color:var(--red)">${r.wait}</b>` : '<span class="ad2-mut">0</span>'}</td>
+      <td data-label="อัพเดทรายชื่อ">${fr(r.roster, r.n)}</td><td data-label="ทำแผน">${fr(r.plan, r.n)}</td></tr>`).join('')}</tbody>
+  </table></div>`;
+
+  /* ---- แท็บ: สาขา (สาขาที่เงียบที่สุดขึ้นก่อน · กดแถว = ดูแดชบอร์ดสาขานั้น) ---- */
+  const dAgo = d => { if (!d) return '<span class="ad2-mut">ยังไม่เคยสอน</span>'; const n = Math.floor((Date.now() - new Date(d).getTime()) / 864e5); return n <= 0 ? 'วันนี้' : `<span style="color:${n > 14 ? 'var(--red)' : 'var(--text)'}">${n} วันก่อน</span>`; };
+  const yn = v => v == null ? '<span class="ad2-mut">—</span>' : v ? '<span style="color:var(--green);font-weight:800">✓</span>' : '<span style="color:var(--red);font-weight:800">✗</span>';
+  const brSorted = bids.slice().sort((a, b) => st[a].trM - st[b].trM || (st[a].last || '').localeCompare(st[b].last || '') || a.localeCompare(b));
+  const brHtml = `<div class="ad2-note">เรียงสาขาที่สอนน้อยสุดในเดือนนี้ขึ้นก่อน · กดแถวเพื่อดูแดชบอร์ดของสาขานั้น</div>
+  <div class="table-wrap ad2-brwrap${_admBrAll ? ' all' : ''}"><table class="cards-on-mobile ad2-t ad2-click">
+    <thead><tr><th>สาขา</th><th>โซน</th><th>พนักงาน</th><th>สอนเดือนนี้</th><th>สอนล่าสุด</th><th>รอประเมิน</th><th>รอสอนใหม่</th><th>รายชื่อ</th><th>แผน</th></tr></thead>
+    <tbody>${brSorted.map((b, i) => { const x = st[b]; return `<tr class="${i >= 12 ? 'ad2-more' : ''}" onclick="setViewBranch('${b}');showPage('admin-dashboard')">
+      <td data-label="สาขา"><b style="color:var(--accent)">${b}</b> ${_escH(BRANCH_MASTER[b].name.replace(b + ' ', ''))}</td>
+      <td data-label="โซน">${_escH(_bcNick(BRANCH_MASTER[b].manager).nick)}</td><td data-label="พนักงาน">${x.emp}</td>
+      <td data-label="สอนเดือนนี้"><b style="color:${x.trM ? 'var(--text)' : 'var(--red)'}">${x.trM}</b></td><td data-label="สอนล่าสุด">${dAgo(x.last)}</td>
+      <td data-label="รอประเมิน">${x.pend || '<span class="ad2-mut">0</span>'}</td><td data-label="รอสอนใหม่">${x.wait ? `<b style="color:var(--red)">${x.wait}</b>` : '<span class="ad2-mut">0</span>'}</td>
+      <td data-label="รายชื่อ">${yn(x.roster)}</td><td data-label="แผน">${yn(x.plan)}</td></tr>`; }).join('')}</tbody>
+  </table></div>
+  ${bids.length > 12 ? `<button type="button" class="btn btn-sm btn-outline ad2-morebtn" onclick="_admBrAll=!_admBrAll;this.previousElementSibling.classList.toggle('all',_admBrAll);this.textContent=_admBrAll?'ย่อ':'ดูทั้งหมด ${bids.length} สาขา'">${_admBrAll ? 'ย่อ' : 'ดูทั้งหมด ' + bids.length + ' สาขา'}</button>` : ''}`;
+
+  const tabs = [['zone', 'โซน'], ['branch', 'สาขา'], ['mod', 'ผลตาม Module'], ['emp', 'พนักงาน'], ['cal', 'ปฏิทินการสอน'], ['recent', 'ล่าสุด']];
+  if (!tabs.some(t => t[0] === _admDashTab)) _admDashTab = 'zone';
+  const panel = (k, inner) => `<div class="ad2-panel${k === _admDashTab ? ' on' : ''}" data-k="${k}">${inner}</div>`;
+  window._admLegacyHtml = legacyHtml;   // แยกวาดในกล่องต่างหาก (HTML เดิมมีแท็กปิดเกิน ใส่ตรง ๆ แล้วหลุดออกมานอกกล่อง)
+  return `<style>
+    .ad2-sec{margin-bottom:18px}
+    .ad2-h{font-size:14px;font-weight:800;color:var(--text);margin:0 2px 8px}.ad2-h span{font-weight:500;color:var(--text3);margin-left:6px;font-size:12.5px}
+    .ad2-acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+    .ad2-act{position:relative;text-align:left;font-family:inherit;background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:10px;padding:11px 30px 11px 13px;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-height:44px;touch-action:manipulation;transition:transform .08s}
+    .ad2-act:hover{border-color:var(--border2);background:var(--surface2)}.ad2-act:active{transform:scale(.98)}
+    .ad2-act.hot{border-left-color:var(--accent)}.ad2-act.hot b{color:var(--accent)}
+    .ad2-act b{font-size:26px;font-weight:800;line-height:1.05;color:var(--text)}.ad2-act b small{font-size:13px;font-weight:600;color:var(--text3);margin-left:4px}
+    .ad2-al{font-size:13.5px;font-weight:700;color:var(--text)}.ad2-as{font-size:12px;color:var(--text3)}
+    .ad2-act i{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;font-size:20px;color:var(--text4)}
+    .ad2-clear{margin-top:8px;font-size:12.5px;color:var(--green);font-weight:600}
+    .ad2-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+    .ad2-k{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+    .ad2-kl{font-size:12.5px;color:var(--text3);font-weight:600}.ad2-kv{font-size:28px;font-weight:800;line-height:1.15;color:var(--text)}.ad2-kv small{font-size:14px;color:var(--text3);font-weight:600}
+    .ad2-ks{font-size:12px;color:var(--text3);margin-top:2px}
+    .ad2-tabs{display:flex;gap:2px;border-bottom:2px solid var(--border);overflow-x:auto;scrollbar-width:none;margin-bottom:12px}.ad2-tabs::-webkit-scrollbar{display:none}
+    .ad2-tabs button{font:800 14px inherit;font-family:inherit;border:0;background:none;padding:11px 14px;cursor:pointer;color:var(--text2);white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-2px;min-height:44px}
+    .ad2-tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
+    .ad2-panel{display:none}.ad2-panel.on{display:block}
+    .ad2-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:14px;align-items:start}
+    .ad2-t th{white-space:nowrap}.ad2-t td{vertical-align:middle}
+    .ad2-click tbody tr{cursor:pointer}.ad2-click tbody tr:hover td{background:var(--surface2)}
+    .ad2-mut{color:var(--text4)}
+    .ad2-pc{white-space:nowrap}.ad2-bar{display:inline-block;width:64px;height:7px;border-radius:99px;background:var(--surface2);overflow:hidden;vertical-align:middle;margin-right:7px}.ad2-bar i{display:block;height:100%;border-radius:99px}
+    .ad2-note{font-size:12.5px;color:var(--text3);margin:0 2px 8px}
+    .ad2-panel[data-k="cal"] .ad2-grid{max-width:820px}
+    .ad2-brwrap:not(.all) .ad2-more{display:none}.ad2-morebtn{margin-top:10px}
+    @media(max-width:1100px){.ad2-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:640px){.ad2-acts{grid-template-columns:1fr 1fr;gap:8px}.ad2-act b{font-size:22px}.ad2-kpis{grid-template-columns:1fr 1fr;gap:8px}.ad2-kv{font-size:23px}.ad2-k:last-child{grid-column:1/-1}}
+  </style>
+  <div class="page-hero">
+    <div class="page-hero-body">
+      <div class="page-hero-title">${heroTitle}</div>
+      <div class="page-hero-sub">${_escH(today)} · ${bids.length} สาขา${isBzmRole() ? ' ในโซนของคุณ' : ''} · พนักงาน ${activeEmps.length.toLocaleString('en-US')} คน</div>
+    </div>
+    <select class="form-select" style="max-width:280px" onchange="setViewBranch(this.value);showPage('admin-dashboard');">${branchOpts}</select>
+  </div>
+  ${_empToFix && _empToFix.length ? `<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px">⚠ พบพนักงาน <strong>${_empToFix.length} คน</strong> ที่ไม่มี ID ใน Sheets — ระบบกำหนด ID ให้อัตโนมัติแล้ว กรุณาเปิด Google Sheets → sheet <strong>employees</strong> แล้วลบแถวที่คอลัมน์ <code>id</code> ว่างออก (แถวเก่า) จากนั้นกด Sync</div>` : ''}
+  ${actHtml}
+  ${kpiHtml}
+  <section class="card ad2-card">
+    <div class="ad2-tabs" role="tablist">${tabs.map(t => `<button type="button" role="tab" data-k="${t[0]}" class="${t[0] === _admDashTab ? 'on' : ''}" onclick="_admSetTab('${t[0]}')">${t[1]}</button>`).join('')}</div>
+    ${panel('zone', zoneHtml)}
+    ${panel('branch', brHtml)}
+    ${panel('mod', '<div class="ad2-grid"></div>')}
+    ${panel('emp', '<div class="ad2-grid"></div>')}
+    ${panel('cal', '<div class="ad2-grid"></div>')}
+    ${panel('recent', '<div class="ad2-grid"></div>')}
+  </section>
   `;
 }
 
@@ -21851,7 +22045,7 @@ async function _moveEmployee(empId, toBid, date, reason) {
   return { error: null };
 }
 
-function adminEditEmp(empId, bid) {
+function adminEditEmp(empId, bid, after) {
   const e = getEmployee(empId); if(!e) return;
   const xferHistory = Array.isArray(e.transferHistory) ? e.transferHistory : [];
   const xferBlock = xferHistory.length ? `
@@ -21910,7 +22104,7 @@ function adminEditEmp(empId, bid) {
     gsSave('employees', e.id, {...e});
     notify('อัปเดตข้อมูลสำเร็จ');
     closeModal();
-    setTimeout(()=>adminViewBranch(bid), 100);
+    setTimeout(() => after ? after() : adminViewBranch(bid), 100);
   });
 }
 
@@ -25677,7 +25871,10 @@ function _empDupBodyHtml(groups) {
         <div style="color:var(--text2)">สาขา <b style="color:var(--accent)">${_empBrLabel(e.branchId)}</b> · ${_escH(e.position || '—')}${made ? ' · ' + made : ''}</div>
         <div style="color:${L.n ? 'var(--text)' : 'var(--text3)'}">${L.n ? `ประวัติ: สอน ${L.tr} · หลักสูตร ${L.ch} · สอบ ${L.qz}` : 'ไม่มีประวัติผูกอยู่'}</div>
       </div>
-      <button type="button" class="btn btn-sm btn-danger" style="flex-shrink:0;align-self:center" onclick="event.preventDefault();event.stopPropagation();_empDupDelAsk('${e.id}')">ลบ</button>
+      <span style="display:flex;gap:6px;flex-shrink:0;align-self:center">
+        <button type="button" class="btn btn-sm btn-outline" onclick="event.preventDefault();event.stopPropagation();adminEditEmp('${e.id}','${e.branchId}',_empDupRefresh)">แก้ไข</button>
+        <button type="button" class="btn btn-sm btn-danger" onclick="event.preventDefault();event.stopPropagation();_empDupDelAsk('${e.id}')">ลบ</button>
+      </span>
     </label>`;
   };
   const card = (g, gi) => {
