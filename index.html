@@ -5844,7 +5844,7 @@ const _SB_TABLE = {
   branchUpdates:    'branch_updates',
 };
 const _SB_FIELD_MAP = {
-  employees:     { branchId:'branch_id', empCode:'emp_code', positionGroup:'position_group', startDate:'start_date', disabledReason:'disabled_reason', disabledAt:'disabled_at', transferHistory:'transfer_history' },
+  employees:     { branchId:'branch_id', empCode:'emp_code', positionGroup:'position_group', startDate:'start_date', disabledReason:'disabled_reason', disabledAt:'disabled_at', transferHistory:'transfer_history', createdAt:'created_at' },
   chatLogs:      { sessionId:'session_id', userType:'user_type', userKey:'user_key', userName:'user_name', userRole:'user_role', branchId:'branch_id' },
   cases:         { branchId:'branch_id', branchName:'branch_name', reporterName:'reporter_name', reporterRole:'reporter_role', createdAt:'created_at', updatedAt:'updated_at', resolvedAt:'resolved_at', resolvedBy:'resolved_by' },
   adminUsers:    { createdAt:'created_at', updatedAt:'updated_at', createdBy:'created_by', allowedPages:'allowed_pages' },
@@ -9821,6 +9821,66 @@ function _joinNick(name, nick) {
   const n = String(name || '').trim(), k = String(nick || '').trim().replace(/^\(|\)$/g, '').trim();
   return k ? n + ' (' + k + ')' : n;
 }
+/* ตรวจรายชื่อซ้ำ: เทียบกับพนักงานทุกคนทุกสาขา ทั้งที่ใช้งานอยู่และปิดใช้งาน
+   เดิมเช็กเฉพาะคนที่ปิดใช้งาน สาขาจึงเพิ่มคนที่มีรายชื่ออยู่แล้วซ้ำได้ (พบรหัสซ้ำ 14 รหัส ธ.ค. 2569)
+   รหัสพนักงานเป็นตัวตัดสินหลัก เพราะชื่อที่สาขาพิมพ์มักสะกดต่างกันเล็กน้อย */
+const _empCodeKey = v => String(v || '').toLowerCase().replace(/\s+/g, '');
+const _empNameKey = v => String(v || '').toLowerCase()
+  .replace(/\([^()]*\)\s*$/, '')      // ไม่นับชื่อเล่นในวงเล็บ
+  .replace(/^(นาย|นางสาว|นาง|น\.?\s*ส\.?|ด\.?\s*ช\.?|ด\.?\s*ญ\.?|mr\.?|mrs\.?|ms\.?|miss)\s*/i, '')
+  .replace(/\s+/g, '');
+function _empDupFind(code, name, exceptId) {
+  const ck = _empCodeKey(code), nk = _empNameKey(name);
+  const all = Object.values(DB.employees).flat().filter(x => x && x.id !== exceptId);
+  const byCode = ck ? all.filter(x => _empCodeKey(x.empCode) === ck) : [];
+  const byName = nk ? all.filter(x => !byCode.includes(x) && _empNameKey(x.name) === nk) : [];
+  return { byCode, byName };
+}
+const _empBrLabel = bid => _escH(bid + (BRANCH_MASTER[bid]?.name ? ' ' + BRANCH_MASTER[bid].name.replace(bid + ' ', '') : ''));
+function _empDupListHtml(list) {
+  return `<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">${list.map(x => `
+    <div style="padding:9px 12px;background:var(--surface2);border-radius:8px;font-size:12.5px;line-height:1.55">
+      <div><b>${_escH(x.name)}</b> <span style="color:var(--text3);font-family:monospace">${_escH(x.empCode || '—')}</span></div>
+      <div style="color:var(--text2)">สาขา <b style="color:var(--accent)">${_empBrLabel(x.branchId)}</b> · ${_escH(x.position || '—')} · ${_isEmpEnabled(x) ? 'ใช้งานอยู่' : '🚫 ปิดใช้งาน'}</div>
+    </div>`).join('')}</div>`;
+}
+/* แอดมิน: เจอซ้ำ = ถามยืนยันก่อน (คืน true ถ้าเปิดป็อปอัพถามแล้ว) */
+function _empDupConfirm(code, name, go) {
+  const d = _empDupFind(code, name);
+  if (!d.byCode.length && !d.byName.length) return false;
+  const msg = d.byCode.length
+    ? `รหัส <b>${_escH(code)}</b> มีอยู่ในระบบแล้ว${_empDupListHtml(d.byCode)}<div style="margin-top:10px">ถ้าเป็นคนเดียวกัน ให้แก้ไขหรือย้ายสาขาจากรายการเดิมแทน ต้องการเพิ่มซ้ำต่อไปหรือไม่?</div>`
+    : `มีชื่อนี้อยู่ในระบบแล้ว (รหัสต่างกัน)${_empDupListHtml(d.byName)}<div style="margin-top:10px">ตรวจว่าเป็นคนละคนกันจริง แล้วกดเพิ่มต่อไป</div>`;
+  showConfirm(msg, go, { title: d.byCode.length ? 'พบรหัสพนักงานซ้ำ' : 'พบชื่อซ้ำ', icon: '⚠', danger: false, confirmText: 'เพิ่มต่อไป' });
+  return true;
+}
+/* สาขา: รหัสซ้ำกับคนที่ใช้งานอยู่ = เพิ่มไม่ได้ บอกว่าอยู่ที่ไหนและต้องทำอะไรต่อ */
+function _showEmpDupBlock(dup, bid) {
+  if (!_isEmpEnabled(dup)) { showBlockModal(dup); return; }
+  const same = dup.branchId === bid;
+  let ov = document.getElementById('modal-overlay');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'modal-overlay'; ov.className = 'modal-overlay'; document.body.appendChild(ov); }
+  ov.innerHTML = `<div class="modal welcome-modal" style="max-width:440px;text-align:center">
+    <div style="padding:32px 28px 22px;display:flex;flex-direction:column;align-items:center;gap:14px">
+      <div style="width:72px;height:72px;border-radius:50%;background:#FEF3C7;color:#B45309;display:flex;align-items:center;justify-content:center;font-size:34px">👥</div>
+      <div class="pop-title">${same ? 'มีรายชื่อนี้ในสาขาแล้ว' : 'พนักงานรหัสนี้อยู่สาขาอื่น'}</div>
+      <div style="font-size:13.5px;color:var(--text2);line-height:1.55">รหัสพนักงานตรงกับรายชื่อที่มีอยู่ในระบบ<br>จึงเพิ่มซ้ำไม่ได้</div>
+      <div style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;text-align:center">
+        <div style="font-size:15px;font-weight:800;color:var(--text);padding-bottom:10px;border-bottom:1px dashed var(--border);margin-bottom:10px">${_escH(dup.name)}</div>
+        <div style="font-size:13px;color:var(--text2);line-height:1.7">
+          <div><span style="font-weight:700;color:var(--text3)">รหัส:</span> <span style="font-family:monospace">${_escH(dup.empCode || '—')}</span></div>
+          <div><span style="font-weight:700;color:var(--text3)">สาขา:</span> <span style="color:var(--accent);font-weight:700">${_empBrLabel(dup.branchId)}</span></div>
+          <div><span style="font-weight:700;color:var(--text3)">ตำแหน่ง:</span> ${_escH(dup.position || '—')}</div>
+        </div>
+      </div>
+      <div style="font-size:12.5px;color:var(--text2);background:var(--accent-light);border:1px solid rgba(240,112,26,.25);border-radius:8px;padding:10px 14px;width:100%;text-align:center;line-height:1.6">
+        ${same ? 'ไม่ต้องเพิ่มใหม่ ถ้าข้อมูลผิดให้กด <b>แก้ไข</b> ที่รายชื่อเดิม' : 'ถ้าย้ายมาสาขานี้แล้ว ให้สาขาเดิมส่ง <b>คำขอย้ายสาขา</b> มาที่สาขานี้<br>หรือแจ้งที่เมนู <b style="color:var(--accent)">📨 ติดต่อ Admin</b>'}
+      </div>
+      <div style="margin-top:8px;width:100%"><button class="btn btn-accent" style="width:160px;display:inline-flex;justify-content:center;padding:11px 0" onclick="closeModal()">รับทราบ</button></div>
+    </div>
+  </div>`;
+  ov.classList.add('open');
+}
 function openAddEmployee(opts) {
   const batch = !!(opts && opts.batch);   // มาจากเมนูอัพเดท: เก็บเข้ารายการรอบันทึก ยังไม่บันทึกทันที
   const groupOpts = Object.keys(POSITION_BY_GROUP).map(g=>`<option value="${g}">${g}</option>`).join('');
@@ -9850,48 +9910,21 @@ function openAddEmployee(opts) {
     if(!empCode||!baseName||!pos||!start){notify('กรุณากรอกข้อมูลให้ครบ','error');return;}
     const bid = getBranchId();
     if(!DB.employees[bid]) DB.employees[bid]=[];
-    // Check for duplicate name OR emp code with a disabled employee — ACROSS ALL BRANCHES
-    // Normalize: lowercase, strip whitespace, strip Thai/EN titles (นาย, นางสาว, นาง, น.ส., ด.ช., ด.ญ., Mr., Mrs., Ms.)
-    const stripTitle = (s) => (s||'').toLowerCase()
-      .replace(/\([^()]*\)\s*$/, '')      // ไม่นับชื่อเล่นในวงเล็บ ตอนเช็กชื่อซ้ำ
-      .replace(/^(นาย|นางสาว|นาง|น\.?\s*ส\.?|ด\.?\s*ช\.?|ด\.?\s*ญ\.?|mr\.?|mrs\.?|ms\.?|miss)\s*/i, '')
-      .replace(/\s+/g,'');
-    const nameNorm = stripTitle(baseName);
-    const codeNorm = empCode.toLowerCase().replace(/\s+/g,'');
-    const allDisabled = Object.values(DB.employees).flat().filter(x => !_isEmpEnabled(x));
-    const dup = allDisabled.find(x => {
-      const xName = stripTitle(x.name);
-      const xCode = (x.empCode||'').toLowerCase().replace(/\s+/g,'');
-      return xName === nameNorm || (codeNorm && xCode === codeNorm);
-    });
-    if (dup) {
-      const matchedBy = [];
-      const dupName = (dup.name||'').toLowerCase().replace(/\s+/g,'');
-      const dupCode = (dup.empCode||'').toLowerCase().replace(/\s+/g,'');
-      if (dupName === nameNorm) matchedBy.push('ชื่อ-นามสกุล');
-      if (codeNorm && dupCode === codeNorm) matchedBy.push('รหัสพนักงาน');
-      const matchTag = `<div style="margin-bottom:8px;font-size:11.5px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">ตรงกันที่: ${matchedBy.join(' + ')}</div>`;
-      const disabledDate = `<div style="margin-top:4px;color:var(--text2)"><b>วันที่ปิดใช้งาน:</b> ${dup.disabledAt ? fmtDate(dup.disabledAt) : '<span style="color:var(--text3);font-style:italic">ไม่ระบุ (ปิดก่อนระบบบันทึกวันที่)</span>'}</div>`;
-      const dupInfo = `<div style="margin-top:8px;padding:10px 12px;background:var(--surface2);border-radius:8px;font-size:12.5px">
-        ${matchTag}
-        <div style="color:var(--text)"><b>${dup.name}</b> <span style="color:var(--text3);font-family:monospace">${dup.empCode||'—'}</span></div>
-        ${dup.disabledReason ? `<div style="margin-top:4px;color:var(--text2)"><b>เหตุผลการปิดใช้งาน:</b> ${dup.disabledReason}</div>` : ''}
-        ${disabledDate}
-      </div>`;
-      // Branch users cannot add a duplicate — must contact Admin. Admin can still add (gets a confirm).
-      if (currentUser.type === 'branch') {
-        showBlockModal(dup);
+    // ตรวจซ้ำกับพนักงานทุกคนทุกสาขา (ใช้งานอยู่ + ปิดใช้งาน) · รหัสซ้ำ: สาขาเพิ่มไม่ได้ แอดมินถามยืนยัน
+    const _commit = () => _commitAddEmployee(bid, empCode, name, pos, start, st, batch);
+    const _d = _empDupFind(empCode, baseName);
+    if (currentUser.type === 'branch') {
+      const hit = _d.byCode.find(_isEmpEnabled) || _d.byCode[0] || _d.byName.find(x => !_isEmpEnabled(x));
+      if (hit) { _showEmpDupBlock(hit, bid); return; }
+      if (_d.byName.length) {   // ชื่อเหมือนคนที่ใช้งานอยู่ แต่รหัสต่างกัน: อาจเป็นคนละคนจริง ให้ยืนยัน
+        showConfirm(`มีชื่อนี้อยู่ในระบบแล้ว แต่รหัสต่างกัน${_empDupListHtml(_d.byName)}<div style="margin-top:10px">ถ้าเป็นคนเดียวกัน ไม่ต้องเพิ่มใหม่ ถ้าเป็นคนละคนกด เพิ่มต่อไป</div>`,
+          _commit, { title: 'พบชื่อซ้ำ', icon: '⚠', danger: false, confirmText: 'เพิ่มต่อไป' });
         return;
       }
-      // Admin (Team Management) can still add with confirmation
-      showConfirm(
-        `พบพนักงานที่ปิดการใช้งานแล้วของสาขานี้ ตรงกับข้อมูลที่กำลังเพิ่ม${dupInfo}<br>ต้องการเพิ่มพนักงานใหม่หรือไม่?`,
-        () => _commitAddEmployee(bid, empCode, name, pos, start, st, batch),
-        { title:'พบข้อมูลซ้ำ', icon:'⚠', danger:false, confirmText:'เพิ่มต่อไป' }
-      );
-      return;
+      _commit(); return;
     }
-    _commitAddEmployee(bid, empCode, name, pos, start, st, batch);
+    if (_empDupConfirm(empCode, baseName, _commit)) return;
+    _commit();
   }, batch ? 'เพิ่มเข้ารายการ' : undefined);
   if (batch) _buBackButtons();
 }
@@ -18040,6 +18073,7 @@ function renderAdminDashboard() {
     </div>
     <select class="form-select" style="max-width:280px" onchange="setViewBranch(this.value);showPage('admin-dashboard');">${branchOpts}</select>
   </div>
+  ${isSystem ? _bzmAlertStrip() : ''}
   ${_empToFix&&_empToFix.length?`<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px">⚠ พบพนักงาน <strong>${_empToFix.length} คน</strong> ที่ไม่มี ID ใน Sheets — ระบบกำหนด ID ให้อัตโนมัติแล้ว กรุณาเปิด Google Sheets → sheet <strong>employees</strong> แล้วลบแถวที่คอลัมน์ <code>id</code> ว่างออก (แถวเก่า) จากนั้นกด Sync</div>`:''}
   ${dashHtml}
   ${extra}
@@ -18664,6 +18698,7 @@ function _renderAdminEmployeesPanel(tabBtn, branchCount, empCount, bzmCount) {
         <option value="">— ทั้งหมด (รวมที่ปิดใช้งาน) —</option>
       </select>
       <input class="search-input" id="admin-emp-search" placeholder="ค้นหาชื่อ / ตำแหน่ง..." oninput="filterAdminEmployees()" style="flex:1;min-width:180px;margin-left:auto">
+      ${_canFixEmpDups() ? (() => { const n = _empDupGroups().length; return `<button class="btn btn-sm ${n ? 'btn-danger' : 'btn-outline'}" onclick="openEmpDupCheck()" title="ตรวจรหัส/ชื่อพนักงานที่ซ้ำกันทุกสาขา">🔍 ตรวจรายชื่อซ้ำ${n ? ' (' + n + ')' : ''}</button>`; })() : ''}
     </div>
   </div>
   <div class="card">
@@ -19169,15 +19204,19 @@ function adminAddEmpToBranch(bid) {
     const start = document.getElementById('emp-start').value;
     const st = _readEmpStatusForm(); if (!st) return;
     if(!empCode2||!name||!pos||!start){notify('กรุณากรอกข้อมูลให้ครบ','error');return;}
-    if(!DB.employees[bid]) DB.employees[bid]=[];
-    const _ne2=mkEmployee(bid,name,pos,start,st.status);
-    _ne2.empCode=empCode2;
-    if (st.disabledReason) _ne2.disabledReason = st.disabledReason;
-    if (st.status === 'resigned') _ne2.disabledAt = new Date().toISOString();
-    DB.employees[bid].push(_ne2); gsSave('employees', _ne2.id, _ne2);
-    notify('เพิ่มพนักงานสำเร็จ');
-    closeModal();
-    setTimeout(()=>adminViewBranch(bid), 100);
+    const _go = () => {
+      if(!DB.employees[bid]) DB.employees[bid]=[];
+      const _ne2=mkEmployee(bid,name,pos,start,st.status);
+      _ne2.empCode=empCode2;
+      if (st.disabledReason) _ne2.disabledReason = st.disabledReason;
+      if (st.status === 'resigned') _ne2.disabledAt = new Date().toISOString();
+      DB.employees[bid].push(_ne2); gsSave('employees', _ne2.id, _ne2);
+      notify('เพิ่มพนักงานสำเร็จ');
+      closeModal();
+      setTimeout(()=>adminViewBranch(bid), 100);
+    };
+    if (_empDupConfirm(empCode2, name, _go)) return;
+    _go();
   });
 }
 
@@ -20913,16 +20952,12 @@ function renderAdminPlanOverview() {
     const k = a.items.filter(it => _planGroup(it.moduleId) === 'kitchen');
     const s = a.items.filter(it => _planGroup(it.moduleId) === 'service');
     const d = arr => arr.filter(it => _planItemDone(bid, ym, it)).length;
-    /* ความตรงกำหนดวันที่ 10 — เฉพาะฝั่งแอดมิน (BZM ไม่ต้องเห็น) */
-    let pp = null;
-    if (!bzm) {
-      const ts = a.items.map(it => it.createdAt).filter(x => x && !isNaN(new Date(x))).sort();
-      pp = a.items.length && !ts.length ? null : _punctOf(ym, ts[0] || '');
-    }
+    /* ความตรงกำหนดวันที่ 10 (แอดมินและ BZM เห็นเหมือนกัน) */
+    const _ts = a.items.map(it => it.createdAt).filter(x => x && !isNaN(new Date(x))).sort();
+    const pp = a.items.length && !_ts.length ? null : _punctOf(ym, _ts[0] || '');
     return { bid, name: (BRANCH_MASTER[bid].name || bid).replace(bid + ' ', ''), a,
       k: k.length, kd: d(k), s: s.length, sd: d(s), pp };
-  }).filter(r => bzm ? r.a.items.length : true)
-    .filter(r => !_planF.late || _isLatePunct(r.pp))
+  }).filter(r => !_planF.late || _isLatePunct(r.pp))
     .filter(r => !(_planF.from || _planF.to) || r.a.items.some(it => inRange(it.planDate)))
     .sort((x, y) => bzm ? x.bid.localeCompare(y.bid) : ((y.a.off.length - x.a.off.length) || x.bid.localeCompare(y.bid)));
   const withPlan = rows.filter(r => r.a.items.length).length;
@@ -20950,22 +20985,22 @@ function renderAdminPlanOverview() {
   };
   /* ===== หน้าตาใหม่: หัวความคืบหน้า + แท็บสถานะ + แถวรายสาขา ===== */
   const _tabOf = r => ({ noplan: !r.a.items.length, planned: r.a.items.length > 0, late: _isLatePunct(r.pp), off: r.a.off.length > 0, ack: !!needAckByBranch[r.bid] });
-  const _poTabDefs = bzm ? [['all', 'ทั้งหมด'], ['ack', 'รอรับทราบ']]
+  const _poTabDefs = bzm ? [['all', 'ทั้งหมด'], ['ack', 'รอรับทราบ'], ['noplan', 'ยังไม่วางแผน'], ['late', 'ล่าช้า'], ['off', 'มีบันทึกนอกแผน']]
     : [['all', 'ทั้งหมด'], ['noplan', 'ยังไม่วางแผน'], ['planned', 'วางแผนแล้ว'], ['late', 'ล่าช้า'], ['off', 'มีบันทึกนอกแผน']];
   if (!_poTabDefs.some(t => t[0] === _planTab)) _planTab = 'all';
   const vis = rows.filter(r => _planTab === 'all' || _tabOf(r)[_planTab]);
   const _poTabs = '<div class="po3-tabs">' + _poTabDefs.map(t => '<button type="button" class="' + (t[0] === _planTab ? 'on' : '') + '" onclick="_planSetTab(\'' + t[0] + '\')">' + t[1] +
     '<i>' + (t[0] === 'all' ? rows.length : rows.filter(r => _tabOf(r)[t[0]]).length) + '</i></button>').join('') + '</div>';
   const _nick = b => { const m = String((BRANCH_MASTER[b] || {}).manager || '').match(/\(([^)]+)\)/); return m ? m[1] : String((BRANCH_MASTER[b] || {}).manager || ''); };
-  const _poRows = '<div class="po3-list' + (bzm ? ' bz' : '') + '">' + vis.map(r => {
+  const _poRows = '<div class="po3-list">' + vis.map(r => {
     const planned = r.a.items.length, taughtAll = planned && !r.a.notYet.length;
-    const chip = bzm ? '' : (taughtAll ? '<span class="badge badge-green">✓ สอนครบ</span>' : _punctBadge(r.pp, 'ทำแผน'));
+    const chip = taughtAll ? '<span class="badge badge-green">✓ สอนครบ</span>' : _punctBadge(r.pp, 'ทำแผน');
     const madeTs = r.a.items.map(it => it.createdAt).filter(x => x && !isNaN(new Date(x))).sort();
     return '<div class="po3-rw"><span class="po3-dot" style="background:' + (planned ? 'var(--green)' : '#B45309') + '"></span>' +
       '<div class="po3-br"><b style="color:var(--accent)">' + r.bid + '</b> ' + _escH(r.name) + '<div class="po3-mut">' + _escH(_nick(r.bid)) + '</div></div>' +
       '<div class="po3-x">' + (planned ? 'ครัว ' + (r.k ? r.kd + '/' + r.k : '—') + ' · บริการ ' + (r.s ? r.sd + '/' + r.s : '—') + (r.a.notYet.length ? '<div class="po3-mut">ยังไม่สอน ' + r.a.notYet.length + '</div>' : '') : '<span class="po3-mut">ยังไม่วางแผน</span>') + '</div>' +
       '<div class="po3-x">' + (planned ? 'วางแผน ' + dates(r) + (madeTs.length ? '<div class="po3-mut">จัดทำ ' + _escH(fmtDateTime(madeTs[0])) + '</div>' : '') : '<span class="po3-mut">—</span>') + '</div>' +
-      (bzm ? '' : '<div class="po3-x">' + (r.a.off.length ? '<span class="badge badge-yellow">' + r.a.off.length + ' ครั้ง</span>' : '<span class="po3-mut">—</span>') + '</div>') +
+      '<div class="po3-x">' + (r.a.off.length ? '<span class="badge badge-yellow" title="บันทึกการสอนนอกแผน">' + r.a.off.length + ' นอกแผน</span>' : '<span class="po3-mut">—</span>') + '</div>' +
       '<div class="po3-end">' + chip + (needAckByBranch[r.bid] ? '<span class="badge" style="background:#3B82F6;color:#fff" title="แผนใหม่/อัปเดตที่ยังไม่ได้กดรับทราบ">' + needAckByBranch[r.bid] + ' ใหม่</span>' : '') +
       '<button class="btn btn-sm btn-outline po-view" onclick="openPlanAudit(\'' + r.bid + '\')">ดู</button></div></div>';
   }).join('') + '</div>';
@@ -20981,11 +21016,11 @@ function renderAdminPlanOverview() {
     '.po3-rw:first-child{border-top:0}.po3-dot{width:11px;height:11px;border-radius:50%}.po3-br{font-size:15px}.po3-mut{font-size:12.5px;color:var(--text3)}.po3-x{font-size:14px}.po3-end{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}' +
     '@media(max-width:860px){.po3-rw,.po3-list.bz .po3-rw{grid-template-columns:12px minmax(0,1fr) auto}.po3-x{display:none}.po3-end .badge:not(.badge-green){display:none}}' +
     '</style>' +
-    '<div class="po2-big"><div class="po2-c"><div class="po2-l">สาขาที่วางแผนแล้ว</div><div class="po2-n">' + withPlan + '<small>/' + bids.length + ' สาขา</small></div><div class="po2-bar"><i style="width:' + _pctP + '%;background:var(--accent)"></i></div><div class="po2-s">' + _pctP + '% · ' + (_noPlanBranches ? 'ยังไม่ทำแผน ' + _noPlanBranches + ' สาขา' : 'ครบทุกสาขา') + (bzm ? '' : ' · ล่าช้า ' + (_planLateN + _planMissN)) + '</div></div>' +
+    '<div class="po2-big"><div class="po2-c"><div class="po2-l">สาขาที่วางแผนแล้ว</div><div class="po2-n">' + withPlan + '<small>/' + bids.length + ' สาขา</small></div><div class="po2-bar"><i style="width:' + _pctP + '%;background:var(--accent)"></i></div><div class="po2-s">' + _pctP + '% · ' + (_noPlanBranches ? 'ยังไม่ทำแผน ' + _noPlanBranches + ' สาขา' : 'ครบทุกสาขา') + ' · ล่าช้า ' + (_planLateN + _planMissN) + '</div></div>' +
     '<div class="po2-c"><div class="po2-l">สอนแล้วตามแผน</div><div class="po2-n">' + _taughtN + '<small>/' + _allItems.length + ' แผน</small></div><div class="po2-bar"><i style="width:' + _pctT + '%;background:var(--green)"></i></div><div class="po2-s">' + _pctT + '% · ประเมินแล้ว ' + _evaluatedN + ' · ยังไม่สอน ' + (_allItems.length - _taughtN) + '</div></div></div>' +
     '<div class="po2-chips">' +
-    (bzm ? '<span class="po2-chip" style="background:#DBEAFE;color:#1E40AF">🔔 รอรับทราบ ' + rows.reduce((t, r) => t + (needAckByBranch[r.bid] || 0), 0) + ' (แผนใหม่/อัปเดต)</span>'
-      : (offTotal ? '<span class="po2-chip" style="background:#FEF3C7;color:#B45309">⚠ บันทึกนอกแผน ' + offTotal + ' ครั้ง ใน ' + offBranches + ' สาขา</span>' : '<span class="po2-chip" style="background:var(--green-light);color:var(--green)">✓ ไม่มีบันทึกนอกแผน</span>') +
+    (bzm ? '<span class="po2-chip" style="background:#DBEAFE;color:#1E40AF">🔔 รอรับทราบ ' + rows.reduce((t, r) => t + (needAckByBranch[r.bid] || 0), 0) + ' (แผนใหม่/อัปเดต)</span>' : '') +
+      ((offTotal ? '<span class="po2-chip" style="background:#FEF3C7;color:#B45309">⚠ บันทึกนอกแผน ' + offTotal + ' ครั้ง ใน ' + offBranches + ' สาขา</span>' : '<span class="po2-chip" style="background:var(--green-light);color:var(--green)">✓ ไม่มีบันทึกนอกแผน</span>') +
         '<span class="po2-chip" style="background:' + ((_planLateN + _planMissN) ? '#FEE2E2' : 'var(--surface2)') + ';color:' + ((_planLateN + _planMissN) ? '#B91C1C' : 'var(--text2)') + '">⏰ ทำแผนล่าช้า ' + (_planLateN + _planMissN) + ' · กำหนดภายในวันที่ ' + BU_DEADLINE_DAY + '</span>') +
     '<span class="po2-chip" style="background:var(--accent-light);color:#C2410C">🔁 ต้องสอนใหม่ ' + _redoN + '</span>' +
     '<span class="po2-chip" style="background:var(--surface2);color:var(--text2)">ครัว ' + _kN + ' · บริการ ' + _sN + ' แผน</span></div>';
@@ -21004,7 +21039,7 @@ function renderAdminPlanOverview() {
       ${allBids.length > 1 ? `<div><div style="font-size:15px;font-weight:600;color:var(--text2);margin-bottom:6px">สาขา</div><div style="min-width:220px">${_mselHTML('plan-branch', zoneBids.slice().sort().map(b => ({ v: b, label: _bName(b) })), { selected: _planF.branch, allChecked: _planF.branch === null, onChange: '_planPickBranch', noneText: 'ทุกสาขา', caption: _planF.branch === null ? 'ทุกสาขา' : !_planF.branch.length ? 'ยังไม่ได้เลือก' : _planF.branch.length === zoneBids.length ? 'ทุกสาขา' : _planF.branch.length === 1 ? _bName(_planF.branch[0]) : 'เลือก ' + _planF.branch.length + ' สาขา' })}</div></div>` : ''}
       <div><div style="font-size:15px;font-weight:600;color:var(--text2);margin-bottom:6px">วันที่วางแผนสอน ตั้งแต่</div><input type="date" class="form-input" style="height:50px;font-size:16px" value="${_planF.from}" onchange="_planSetFilter('from', this.value)"></div>
       <div><div style="font-size:15px;font-weight:600;color:var(--text2);margin-bottom:6px">ถึง</div><input type="date" class="form-input" style="height:50px;font-size:16px" value="${_planF.to}" onchange="_planSetFilter('to', this.value)"></div>
-      ${bzm ? '' : `<button class="btn btn-sm ${_planF.late ? 'btn-accent' : 'btn-outline'}" style="height:50px;font-size:15px" onclick="_planSetFilter('late', ${!_planF.late})">⏰ เฉพาะสาขาที่ล่าช้า</button>`}
+      <button class="btn btn-sm ${_planF.late ? 'btn-accent' : 'btn-outline'}" style="height:50px;font-size:15px" onclick="_planSetFilter('late', ${!_planF.late})">⏰ เฉพาะสาขาที่ล่าช้า</button>
       ${filtering ? `<button class="btn btn-sm btn-outline" onclick="_planClearFilter()">ล้างตัวกรอง</button>` : ''}
     </div>
     ${bzm && _coachingReady ? _planMdHtml(bids, ym) : ''}
@@ -21165,11 +21200,11 @@ function openPlanAudit(bid) {
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;font-size:16px" class="pa-chips">
       <span class="badge">แผน ${a.items.length} ข้อ</span>
       <span class="badge ${a.notYet.length ? '' : 'badge-green'}">สอนแล้ว ${a.items.length - a.notYet.length}/${a.items.length}</span>
-      ${bzm ? '' : `<span class="badge">บันทึก ${a.recs.length} ครั้ง</span><span class="badge ${a.off.length ? 'badge-yellow' : 'badge-green'}">นอกแผน ${a.off.length}</span>`}
+      <span class="badge">บันทึก ${a.recs.length} ครั้ง</span><span class="badge ${a.off.length ? 'badge-yellow' : 'badge-green'}">นอกแผน ${a.off.length}</span>
     </div>
     <div class="pop-sub" style="margin:8px 0 12px;font-size:18px;font-weight:800">รายละเอียดแผน</div>
     ${_planItemDetailListHtml(bid, ym, a.items)}
-    ${bzm ? '' : `<div class="pop-sub" style="margin:16px 0 8px">บันทึกที่ไม่ตรงแผน</div>
+    ${`<div class="pop-sub" style="margin:16px 0 8px">บันทึกที่ไม่ตรงแผน</div>
     ${a.off.length ? `<div class="table-wrap"><table>
       <thead><tr><th>วันที่</th><th>Module</th><th>พนักงาน</th><th>ผู้สอน</th><th>ไม่ตรงเพราะ</th></tr></thead>
       <tbody>${a.off.map(o => `<tr><td style="white-space:nowrap">${_escH(fmtDate(o.t.date))}</td><td>${mod(o.t.moduleId)}</td>
@@ -25054,6 +25089,50 @@ function renderCfOverview() {
     '<div class="cfo-card"><div class="cfo-h">รายสาขา <small>แตะชื่อสาขาเพื่อดูคอมเมนต์และหัวข้อที่ควรสอน</small></div>' + brHtml + '</div>' + goneHtml;
 }
 
+/* เตือนตามกำหนดวันที่ 10 ของเดือน + สอนนอกแผน (ใช้ในหน้าแจ้งเตือนและแดชบอร์ด BZM)
+   roster = อัพเดทรายชื่อพนักงาน · plan = ทำแผนการสอน · off = บันทึกการสอนที่ไม่ตรงแผนของเดือนนี้ */
+function _zoneDeadlineAlerts(bids) {
+  const ym = _ymNow();
+  const list = (bids || getAccessibleBranches()).filter(b => BRANCH_MASTER[b]).slice().sort();
+  const roster = [], plan = [], off = [];
+  list.forEach(bid => {
+    if (_branchUpdatesReady) {
+      const pu = _punctOf(ym, _firstBranchUpdateIn(bid, ym));
+      if (pu && pu.k !== 'ok') roster.push({ bid, pu, last: getLastBranchUpdate(bid) });
+    }
+    if (_coachingReady) {
+      const a = _planAudit(bid, ym);
+      const ts = a.items.map(it => it.createdAt).filter(x => x && !isNaN(new Date(x))).sort();
+      const pp = a.items.length && !ts.length ? null : _punctOf(ym, ts[0] || '');
+      if (pp && pp.k !== 'ok') plan.push({ bid, pp });
+      if (a.off.length) off.push({ bid, off: a.off });
+    }
+  });
+  const rank = p => p.k === 'missing' ? 0 : p.k === 'late' ? 1 : 2;
+  roster.sort((x, y) => rank(x.pu) - rank(y.pu) || x.bid.localeCompare(y.bid));
+  plan.sort((x, y) => rank(x.pp) - rank(y.pp) || x.bid.localeCompare(y.bid));
+  off.sort((x, y) => y.off.length - x.off.length || x.bid.localeCompare(y.bid));
+  return { ym, roster, plan, off,
+    rosterLate: roster.filter(r => _isLatePunct(r.pu)).length, planLate: plan.filter(r => _isLatePunct(r.pp)).length,
+    offN: off.reduce((n, r) => n + r.off.length, 0) };
+}
+/* แถบเตือนบนแดชบอร์ด BZM: กดแล้วไปหน้าแจ้งเตือนในโซน */
+function _bzmAlertStrip() {
+  if (!isBzmRole()) return '';
+  const z = _zoneDeadlineAlerts();
+  const chips = [];
+  if (z.rosterLate) chips.push(`👥 อัพเดทรายชื่อล่าช้า <b>${z.rosterLate}</b> สาขา`);
+  else if (z.roster.length) chips.push(`👥 ยังไม่อัพเดทรายชื่อ <b>${z.roster.length}</b> สาขา (กำหนดวันที่ ${BU_DEADLINE_DAY})`);
+  if (z.planLate) chips.push(`📅 ทำแผนการสอนล่าช้า <b>${z.planLate}</b> สาขา`);
+  else if (z.plan.length) chips.push(`📅 ยังไม่ทำแผนการสอน <b>${z.plan.length}</b> สาขา (กำหนดวันที่ ${BU_DEADLINE_DAY})`);
+  if (z.offN) chips.push(`⚠️ สอนนอกแผน <b>${z.offN}</b> ครั้ง ใน ${z.off.length} สาขา`);
+  if (!chips.length) return '';
+  const hot = z.rosterLate || z.planLate || z.offN;
+  return `<div onclick="showPage('exec-alerts')" role="button" style="cursor:pointer;display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;background:${hot ? '#FEF2F2' : '#FFFBEB'};border:1px solid ${hot ? '#FECACA' : '#FDE68A'};border-radius:12px;padding:12px 16px;margin-bottom:14px;font-size:14px;color:${hot ? '#991B1B' : '#92400E'}">
+    <span style="font-weight:800">🚨 ต้องติดตามในโซน</span>${chips.map(c => `<span>${c}</span>`).join('')}<span style="margin-left:auto;font-weight:700">ดูรายละเอียด ›</span>
+  </div>`;
+}
+function _openPlanAuditNow(bid) { _planMonth = _ymNow(); openPlanAudit(bid); }
 function renderExecAlerts() {
   // Scope to whatever the user can see — BZM sees only their zone, exec/admin see all.
   const ACCESS = new Set(getAccessibleBranches());
@@ -25099,6 +25178,29 @@ function renderExecAlerts() {
       ${body}
     </div>`;
   const brName = (bid) => `<span style="color:var(--accent);font-weight:700">${bid}</span> ${BRANCH_MASTER[bid]?.name?.replace(bid+' ','')||''}`;
+  const z = _zoneDeadlineAlerts([...ACCESS]);
+  const ymL = _ymLabel(z.ym);
+  const _row = (left, right, click) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-bottom:1px dashed var(--border);gap:8px;flex-wrap:wrap${click ? ';cursor:pointer' : ''}"${click ? ` onclick="${click}"` : ''}>
+        <div style="flex:1;min-width:0">${left}</div>${right}</div>`;
+  const _ok = t => `<div style="padding:18px;text-align:center;color:var(--text3);font-size:12.5px">✓ ${t}</div>`;
+  const _mod = id => _escH((MODULES[id] || {}).name || id);
+  const rosterSec = !_branchUpdatesReady ? '' : section(`อัพเดทรายชื่อพนักงาน · ${ymL} (กำหนดภายในวันที่ ${BU_DEADLINE_DAY})`, '#DC2626', '👥', z.roster.length,
+    z.roster.length ? `<div style="padding:8px 14px">${z.roster.map(r => _row(
+      `<div style="font-size:13.5px;font-weight:600;color:var(--text)">${brName(r.bid)}</div>
+       <div style="font-size:11.5px;color:var(--text3);margin-top:2px">อัพเดทล่าสุด ${r.last ? _escH(fmtDateTime(r.last.at)) + (r.last.by ? ' · ' + _escH(r.last.by) : '') : 'ยังไม่เคยอัพเดท'}</div>`,
+      _punctBadge(r.pu, 'อัพเดท'))).join('')}</div>`
+    : _ok('ทุกสาขาอัพเดทรายชื่อเดือนนี้ทันกำหนด'));
+  const planSec = !_coachingReady ? '' : section(`ทำแผนการสอนงาน · ${ymL} (กำหนดภายในวันที่ ${BU_DEADLINE_DAY})`, '#EA580C', '📅', z.plan.length,
+    z.plan.length ? `<div style="padding:8px 14px">${z.plan.map(r => _row(
+      `<div style="font-size:13.5px;font-weight:600;color:var(--text)">${brName(r.bid)}</div>`,
+      _punctBadge(r.pp, 'ทำแผน'), `_openPlanAuditNow('${r.bid}')`)).join('')}</div>`
+    : _ok('ทุกสาขาทำแผนเดือนนี้ทันกำหนด'));
+  const offSec = !_coachingReady ? '' : section(`บันทึกการสอนนอกแผน · ${ymL}`, '#CA8A04', '⚠️', z.offN,
+    z.off.length ? `<div style="padding:8px 14px">${z.off.map(r => _row(
+      `<div style="font-size:13.5px;font-weight:600;color:var(--text)">${brName(r.bid)}</div>
+       <div style="font-size:11.5px;color:var(--text3);margin-top:2px;line-height:1.6">${r.off.slice(0, 3).map(o => _escH(fmtDate(o.t.date)) + ' · ' + _mod(o.t.moduleId) + ' · ' + _escH(o.why)).join('<br>')}${r.off.length > 3 ? '<br>…และอีก ' + (r.off.length - 3) + ' ครั้ง' : ''}</div>`,
+      `<span class="badge" style="background:#FEF9C3;color:#854D0E;font-weight:700">นอกแผน ${r.off.length} ครั้ง</span>`, `_openPlanAuditNow('${r.bid}')`)).join('')}</div>`
+    : _ok('ทุกบันทึกการสอนเดือนนี้ตรงแผน'));
   return `
   <div class="page-hero">
     <div class="page-hero-body">
@@ -25106,6 +25208,9 @@ function renderExecAlerts() {
       <div class="page-hero-sub">${isBzmRole() ? 'รายการในโซนของคุณที่ต้องดูแลด่วน — กระตุ้นแต่ละสาขาให้ดำเนินการ' : 'รายการที่ต้องดูแลด่วน — ติดตามและกระตุ้นผ่าน BZM ในแต่ละโซน'}</div>
     </div>
   </div>
+  ${rosterSec}
+  ${planSec}
+  ${offSec}
   ${section('การสอนที่รอประเมินเกิน 7 วัน', '#F59E0B', '⏰', overdueEval.length,
     overdueEval.length ? `<div style="padding:8px 14px">${overdueEval.slice(0,30).map(t => {
       const days = Math.floor((now - new Date(t.date||0).getTime())/DAY);
@@ -25278,12 +25383,16 @@ function adminAddEmpGlobal() {
     const start = document.getElementById('emp-start').value;
     const st = _readEmpStatusForm(); if (!st) return;
     if(!bid||!empCode3||!name||!pos||!start){notify('กรุณากรอกข้อมูลให้ครบ','error');return;}
-    if(!DB.employees[bid]) DB.employees[bid]=[];
-    const _ne3=mkEmployee(bid,name,pos,start,st.status);
-    _ne3.empCode=empCode3;
-    if (st.disabledReason) _ne3.disabledReason = st.disabledReason;
-    DB.employees[bid].push(_ne3); gsSave('employees', _ne3.id, _ne3);
-    closeModal(); showPage('admin-employees'); notify('เพิ่มพนักงานสำเร็จ');
+    const _go = () => {
+      if(!DB.employees[bid]) DB.employees[bid]=[];
+      const _ne3=mkEmployee(bid,name,pos,start,st.status);
+      _ne3.empCode=empCode3;
+      if (st.disabledReason) _ne3.disabledReason = st.disabledReason;
+      DB.employees[bid].push(_ne3); gsSave('employees', _ne3.id, _ne3);
+      closeModal(); showPage('admin-employees'); notify('เพิ่มพนักงานสำเร็จ');
+    };
+    if (_empDupConfirm(empCode3, name, _go)) return;
+    _go();
   });
 }
 
@@ -25337,6 +25446,115 @@ function adminEditEmpGlobal(empId) {
   });
 }
 
+/* ===== ตรวจรายชื่อซ้ำ (แอดมิน) =====
+   กลุ่มรหัสซ้ำ = คนเดียวกันแน่นอน · กลุ่มชื่อซ้ำแต่รหัสต่าง = ให้แอดมินดูเองว่าใช่คนเดียวกันไหม
+   "รวม" = ย้ายประวัติการสอน ผลประเมิน ผลสอบ หลักสูตร และแผนการสอน ไปไว้ที่รายการที่เก็บ แล้วลบรายการที่เหลือ
+   จึงไม่มีประวัติหายเหมือนการกดลบเฉย ๆ */
+function _canFixEmpDups() { return currentUser?.type === 'admin' && !isBzmRole() && !isExecRole(); }
+function _empDupGroups() {
+  const all = Object.values(DB.employees).flat().filter(Boolean);
+  const out = [], seen = new Set();
+  const byCode = {};
+  all.forEach(e => { const k = _empCodeKey(e.empCode); if (k) (byCode[k] = byCode[k] || []).push(e); });
+  Object.keys(byCode).forEach(k => { if (byCode[k].length > 1) { out.push({ kind: 'code', key: byCode[k][0].empCode, list: byCode[k] }); byCode[k].forEach(e => seen.add(e.id)); } });
+  const byName = {};
+  all.forEach(e => { const k = _empNameKey(e.name); if (k) (byName[k] = byName[k] || []).push(e); });
+  Object.keys(byName).forEach(k => {
+    const l = byName[k];
+    if (l.length > 1 && new Set(l.map(e => _empCodeKey(e.empCode))).size > 1 && !l.every(e => seen.has(e.id))) out.push({ kind: 'name', key: l[0].name, list: l });
+  });
+  return out;
+}
+function _empLinks(id) {
+  const sid = String(id);
+  const tr = DB.trainings.filter(t => (t.traineeIds || []).map(String).includes(sid)).length;
+  const ch = (DB.courseHistory || []).filter(c => String(c.empId) === sid).length;
+  const qz = (DB.quizResults || []).filter(r => String(r.empId || (r.answers && r.answers.empId) || '') === sid).length;
+  return { tr, ch, qz, n: tr + ch + qz };
+}
+function _empDupKeeper(list) {   // เก็บรายการที่มีประวัติมากสุด · เท่ากัน = ใช้งานอยู่ · แล้วรายการที่สร้างก่อน
+  const t = e => new Date(e.createdAt || 0).getTime() || 0;
+  return list.slice().sort((a, b) => _empLinks(b.id).n - _empLinks(a.id).n || (_isEmpEnabled(b) - _isEmpEnabled(a)) || t(a) - t(b))[0];
+}
+function openEmpDupCheck() {
+  const groups = _empDupGroups();
+  const row = (g, gi, e, keep) => {
+    const L = _empLinks(e.id);
+    const made = e.createdAt && !isNaN(new Date(e.createdAt)) ? 'เพิ่มเมื่อ ' + fmtDate(e.createdAt) : '';
+    return `<label style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-top:1px dashed var(--border);cursor:pointer">
+      <input type="radio" name="dupk-${gi}" value="${e.id}" ${e.id === keep.id ? 'checked' : ''} style="margin-top:4px;width:18px;height:18px;flex-shrink:0">
+      <div style="flex:1;min-width:0;font-size:12.5px;line-height:1.55">
+        <div style="font-size:13.5px"><b>${_escH(e.name)}</b> <span style="color:var(--text3);font-family:monospace">${_escH(e.empCode || '—')}</span>
+          ${_isEmpEnabled(e) ? '' : '<span class="badge badge-red" style="font-size:10.5px;margin-left:4px">ปิดใช้งาน</span>'}</div>
+        <div style="color:var(--text2)">สาขา <b style="color:var(--accent)">${_empBrLabel(e.branchId)}</b> · ${_escH(e.position || '—')}${made ? ' · ' + made : ''}</div>
+        <div style="color:${L.n ? 'var(--text)' : 'var(--text3)'}">${L.n ? `ประวัติ: สอน ${L.tr} · หลักสูตร ${L.ch} · สอบ ${L.qz}` : 'ไม่มีประวัติผูกอยู่'}</div>
+      </div>
+    </label>`;
+  };
+  const card = (g, gi) => {
+    const keep = _empDupKeeper(g.list);
+    return `<div style="border:1px solid var(--border);border-radius:12px;margin-bottom:12px;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;background:var(--surface2);flex-wrap:wrap">
+        <div style="font-size:13px;font-weight:800">${g.kind === 'code' ? 'รหัส ' + _escH(g.key) : 'ชื่อ ' + _escH(g.key)} <span style="font-weight:500;color:var(--text3)">· ${g.list.length} รายการ${g.kind === 'name' ? ' · รหัสต่างกัน ตรวจว่าเป็นคนเดียวกันไหม' : ''}</span></div>
+        <button class="btn btn-sm btn-navy" onclick="_empDupMergeAsk(${gi})">รวมเป็นรายการที่เลือก</button>
+      </div>
+      ${g.list.map(e => row(g, gi, e, keep)).join('')}
+    </div>`;
+  };
+  const codeN = groups.filter(g => g.kind === 'code').length;
+  window._empDupG = groups;
+  showModal('🔍 ตรวจรายชื่อซ้ำ', groups.length ? `
+    <div style="font-size:12.5px;color:var(--text2);line-height:1.6;margin-bottom:12px;padding:10px 12px;background:var(--accent-light);border-radius:8px">
+      พบรหัสซ้ำ <b>${codeN}</b> กลุ่ม · ชื่อซ้ำรหัสต่าง <b>${groups.length - codeN}</b> กลุ่ม<br>
+      เลือกรายการที่จะเก็บ (ระบบเลือกรายการที่มีประวัติมากสุดไว้ให้) แล้วกด <b>รวม</b>: ประวัติการสอน ผลสอบ หลักสูตร และแผนการสอนของรายการอื่นจะย้ายมาที่รายการที่เก็บ แล้วรายการอื่นจะถูกลบ
+    </div>
+    ${groups.map(card).join('')}` : '<div style="padding:28px;text-align:center;color:var(--text3)">✓ ไม่พบรายชื่อซ้ำ</div>', null, undefined, 'ปิด');
+}
+function _empDupMergeAsk(gi) {
+  const g = (window._empDupG || [])[gi]; if (!g) return;
+  const sel = document.querySelector(`input[name="dupk-${gi}"]:checked`);
+  const keep = g.list.find(e => e.id === (sel && sel.value)); if (!keep) return;
+  const drop = g.list.filter(e => e.id !== keep.id);
+  showConfirm(`เก็บ <b>${_escH(keep.name)}</b> (${_escH(keep.empCode || '—')} · สาขา ${_escH(keep.branchId)})<br>ย้ายประวัติแล้วลบอีก ${drop.length} รายการ:${_empDupListHtml(drop)}`,
+    () => { const n = _empMerge(keep.id, drop.map(e => e.id)); notify('รวมรายชื่อแล้ว · ย้ายประวัติ ' + n + ' รายการ'); openEmpDupCheck(); },
+    { title: 'รวมรายชื่อซ้ำ', icon: '🔗', danger: false, confirmText: 'รวมรายชื่อ' });
+}
+function _empMerge(keepId, dropIds) {
+  const K = String(keepId), D = new Set(dropIds.map(String)); let moved = 0;
+  const keepEmp = getEmployee(keepId);
+  DB.trainings.forEach(t => {
+    const ids = (t.traineeIds || []).map(String);
+    if (!ids.some(id => D.has(id))) return;
+    t.traineeIds = [...new Set(ids.map(id => D.has(id) ? K : id))];
+    const bp = t.eval && t.eval.byPerson;
+    if (bp) Object.keys(bp).forEach(id => { if (D.has(String(id))) { if (!bp[K]) bp[K] = bp[id]; delete bp[id]; } });
+    gsSave('trainings', t.id, t); moved++;
+  });
+  (DB.courseHistory || []).forEach(c => {
+    if (!D.has(String(c.empId))) return;
+    c.empId = keepId; if (keepEmp && keepEmp.empCode) c.empCode = keepEmp.empCode;
+    gsSave('courseHistory', c.id, c); moved++;
+  });
+  (DB.quizResults || []).forEach(r => {
+    const a = r.answers && typeof r.answers === 'object' ? r.answers : null;
+    const hitTop = D.has(String(r.empId || '')), hitAns = a && D.has(String(a.empId || ''));
+    if (!hitTop && !hitAns) return;
+    if (hitTop) r.empId = keepId; if (hitAns) a.empId = keepId;
+    const { pct, date, ...rec } = r;   // pct/date เป็นค่าในเครื่อง ไม่มีในตาราง
+    gsSave('quizResults', r.id, rec); moved++;
+  });
+  Object.values(DB.coachingPlans || {}).forEach(p => {
+    let hit = false;
+    (p.items || []).forEach(it => {
+      const ids = (it.empIds || []).map(String);
+      if (ids.some(id => D.has(id))) { it.empIds = [...new Set(ids.map(id => D.has(id) ? K : id))]; hit = true; }
+    });
+    if (hit) { gsSave('coachingPlans', p.id, p); moved++; }
+  });
+  Object.keys(DB.employees).forEach(bid => { DB.employees[bid] = (DB.employees[bid] || []).filter(e => !D.has(String(e.id))); });
+  dropIds.forEach(id => gsDel('employees', id));
+  return moved;
+}
 function adminDeleteEmpGlobal(empId, bid) {
   showConfirm('พนักงานคนนี้จะถูกลบออกถาวร — ข้อมูลที่เกี่ยวข้องจะหายไปด้วย', () => {
     if(DB.employees[bid]) DB.employees[bid] = DB.employees[bid].filter(e=>e.id!==empId);
@@ -25705,7 +25923,7 @@ function showBlockModal(dup) {
       <div style="width:72px;height:72px;border-radius:50%;background:#FEE2E2;color:#DC2626;display:flex;align-items:center;justify-content:center;font-size:36px">🚫</div>
       <div class="pop-title">ไม่สามารถเพิ่มได้</div>
       <div style="font-size:13.5px;color:var(--text2);line-height:1.55">
-        พบพนักงานที่ปิดการใช้งานแล้วของสาขานี้<br>
+        พบพนักงานที่ปิดการใช้งานแล้ว<br>
         ตรงกับข้อมูลที่กำลังเพิ่ม
       </div>
       <div style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-top:4px;text-align:center">
