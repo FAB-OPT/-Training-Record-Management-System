@@ -18112,7 +18112,45 @@ function _admSetTab(k) {
   document.querySelectorAll('.ad2-tabs button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
   document.querySelectorAll('.ad2-panel').forEach(p => p.classList.toggle('on', p.dataset.k === k));
 }
+let _admBrZone = '', _admBrF = 'all', _admCalYm = null;
+function _admBrPaint() {
+  const wall = document.getElementById('ad2-wall'), bf = document.getElementById('ad2-bf'); if (!wall || !bf) return;
+  const D = window._admBrData || [];
+  const F = { all: ['ทั้งหมด', () => true], none: ['ยังไม่สอนเดือนนี้', x => !x.trM], ros: ['ยังไม่อัพเดทรายชื่อ', x => x.roster === false], plan: ['ยังไม่ทำแผน', x => x.plan === false], wait: ['มีค้างสอนใหม่', x => x.wait > 0] };
+  const zs = [...new Set(D.map(x => x.z))];
+  bf.innerHTML = `<div class="ad2-chips">${Object.entries(F).map(([k, [l, f]]) => `<button type="button" class="${_admBrF === k ? 'on' : ''}" onclick="_admBrF='${k}';_admBrPaint()">${l} <b>${D.filter(f).length}</b></button>`).join('')}</div>
+    <select class="form-select ad2-zsel" onchange="_admBrZone=this.value;_admBrPaint()"><option value="">ทุกโซน</option>${zs.map(z => `<option value="${_escH(z)}" ${z === _admBrZone ? 'selected' : ''}>โซน ${_escH(_bcNick(z).nick)}</option>`).join('')}</select>`;
+  const f = F[_admBrF][1];
+  const tone = n => !n ? 'background:var(--surface2);color:var(--text3);border-color:var(--border)' : n <= 2 ? 'background:#FFE4D3;color:#7A2E05;border-color:#FFD2B5' : n <= 4 ? 'background:#FF9A5C;color:#fff;border-color:#FF9A5C' : 'background:#E85A0A;color:#fff;border-color:#E85A0A';
+  const dot = (on, c) => `<i style="background:${on ? c : 'rgba(0,0,0,.14)'}"></i>`;
+  const rows = zs.filter(z => !_admBrZone || z === _admBrZone).map(z => { const L = D.filter(x => x.z === z && f(x)); if (!L.length) return '';
+    return `<div class="ad2-wr"><div class="ad2-wz"><b>${_escH(_bcNick(z).nick)}</b><span>${D.filter(x => x.z === z).length} สาขา · สอน ${D.filter(x => x.z === z).reduce((n, x) => n + x.trM, 0)} ครั้ง</span></div>
+      <div class="ad2-wt">${L.map(x => `<button type="button" class="ad2-tile" style="${tone(x.trM)}" title="${_escH(x.b + ' ' + x.nm)}" onclick="setViewBranch('${x.b}');showPage('admin-dashboard')">
+        <b>${x.b}</b><span class="ad2-tn">${_escH(x.nm)}</span><span class="ad2-td">${x.roster == null ? '' : dot(x.roster, 'var(--blue)')}${x.plan == null ? '' : dot(x.plan, 'var(--purple)')}${x.wait ? dot(1, 'var(--red)') : ''}<em>${x.trM}</em></span></button>`).join('')}</div></div>`; }).join('');
+  wall.innerHTML = rows || '<div class="ad2-note" style="text-align:center;padding:24px 0">ไม่มีสาขาตามเงื่อนไขนี้</div>';
+}
+function _admCalNav(d) { const [y, m] = _admCalYm.split('-').map(Number); const t = new Date(y, m - 1 + d, 1); _admCalYm = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); _admCalPaint(); }
+function _admCalPaint() {
+  const el = document.getElementById('ad2-cal'), mo = document.getElementById('ad2-mon'); if (!el) return;
+  const tk = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+  const todayK = tk(new Date()); if (!_admCalYm) _admCalYm = todayK.slice(0, 7);
+  const T = getBranchTrainings('ALL'), byD = {}; T.forEach(t => { if (t.date) { const k = tk(t.date); byD[k] = (byD[k] || 0) + 1; } });
+  const [y, m] = _admCalYm.split('-').map(Number), dim = new Date(y, m, 0).getDate(), first = new Date(y, m - 1, 1).getDay();
+  const vals = Array.from({ length: dim }, (_, i) => byD[_admCalYm + '-' + String(i + 1).padStart(2, '0')] || 0), mx = Math.max(1, ...vals), sum = vals.reduce((a, b) => a + b, 0);
+  const shade = n => !n ? 'var(--surface2)' : n / mx <= .25 ? '#FFE4D3' : n / mx <= .5 ? '#FFB085' : n / mx <= .75 ? '#FF8A3D' : '#E85A0A';
+  const cells = Array(first).fill('<span></span>').concat(vals.map((n, i) => { const k = _admCalYm + '-' + String(i + 1).padStart(2, '0');
+    return `<button type="button" class="ad2-cd${k === todayK ? ' today' : ''}${k > todayK ? ' fut' : ''}" style="background:${shade(n)};color:${n / mx > .5 ? '#fff' : 'var(--text)'}" onclick="showDayTrainingModal('ALL','${k}')"><b>${i + 1}</b>${n ? `<span>${n}</span>` : ''}</button>`; }));
+  const curYm = todayK.slice(0, 7);
+  el.innerHTML = `<div class="ad2-calh"><button type="button" class="btn btn-sm btn-outline" onclick="_admCalNav(-1)" aria-label="เดือนก่อน">‹</button><div><b>${TH_MONTH_FULL[m - 1]} ${y + 543}</b><span>สอน ${sum} ครั้ง · ${vals.filter(Boolean).length} วันที่มีการสอน</span></div><button type="button" class="btn btn-sm btn-outline" onclick="_admCalNav(1)" aria-label="เดือนถัดไป" ${_admCalYm >= curYm ? 'disabled' : ''}>›</button></div>
+    <div class="ad2-cgrid">${['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map(d => `<span class="ad2-dw">${d}</span>`).join('')}${cells.join('')}</div>
+    <div class="ad2-note" style="margin-top:10px">สีเข้ม = สอนมากในเดือนนี้ · กดวันเพื่อดูรายละเอียด</div>`;
+  if (mo) { const M = Array.from({ length: 12 }, (_, i) => { const t = new Date(y, m - 12 + i, 1); const k = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); return { k, l: TH_MONTH_FULL[t.getMonth()].slice(0, 3), n: T.filter(x => x.date && tk(x.date).startsWith(k)).length }; });
+    const mm = Math.max(1, ...M.map(x => x.n));
+    mo.innerHTML = `<div class="ad2-lh0">12 เดือนล่าสุด <span>ถึง${TH_MONTH_FULL[m - 1]} · กดเพื่อดูเดือนนั้น</span></div>
+      <div class="ad2-mb">${M.map(x => `<button type="button" class="${x.k === _admCalYm ? 'on' : ''}" onclick="_admCalYm='${x.k}';_admCalPaint()"><em>${x.n || ''}</em><i style="height:${x.n / mm * 100}%"></i><span>${x.l}</span></button>`).join('')}</div>`; }
+}
 function _admDashMount() {
+  try { _admBrPaint(); _admCalPaint(); } catch (e) { console.warn('admDash', e); }
   if (!window._admLegacyHtml) return;
   const L = document.createElement('div'); L.innerHTML = window._admLegacyHtml; window._admLegacyHtml = '';
   const host = document.querySelector('.ad2');   // CSS ของการ์ดเดิมอยู่ใน <style> ของ HTML เดิม ต้องย้ายตามมาด้วย ไม่งั้นการ์ดเสียทรง
@@ -18232,33 +18270,64 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
       pass: pct(ps, ev), pend: sum('pend'), wait: sum('wait'),
       roster: _branchUpdatesReady ? L.filter(b => st[b].roster).length : null, plan: _coachingReady ? L.filter(b => st[b].plan).length : null };
   }).sort((a, b) => b.trM - a.trM);
-  const fr = (a, n) => a == null ? '<span class="ad2-mut">—</span>' : `<b style="color:${a === n ? 'var(--green)' : 'var(--text)'}">${a}</b><span class="ad2-mut">/${n}</span>`;
-  const zoneHtml = `<div class="table-wrap"><table class="cards-on-mobile ad2-t">
-    <thead><tr><th>โซน</th><th>สาขา</th><th>พนักงาน</th><th>สอนเดือนนี้</th><th>สาขาที่สอนแล้ว</th><th>ผ่านประเมิน</th><th>รอประเมิน</th><th>รอสอนใหม่</th><th>อัพเดทรายชื่อ</th><th>ทำแผน</th></tr></thead>
-    <tbody>${zRows.map(r => `<tr>
-      <td data-label="โซน"><b>${_escH(r.nick)}</b></td><td data-label="สาขา">${r.n}</td><td data-label="พนักงาน">${r.emp}</td>
-      <td data-label="สอนเดือนนี้"><b>${r.trM}</b></td><td data-label="สาขาที่สอนแล้ว">${fr(r.act, r.n)}</td>
-      <td data-label="ผ่านประเมิน" class="ad2-pc">${bar(r.pass, r.pass != null && r.pass < 80 ? 'var(--red)' : 'var(--green)')}</td>
-      <td data-label="รอประเมิน">${r.pend || '<span class="ad2-mut">0</span>'}</td>
-      <td data-label="รอสอนใหม่">${r.wait ? `<b style="color:var(--red)">${r.wait}</b>` : '<span class="ad2-mut">0</span>'}</td>
-      <td data-label="อัพเดทรายชื่อ">${fr(r.roster, r.n)}</td><td data-label="ทำแผน">${fr(r.plan, r.n)}</td></tr>`).join('')}</tbody>
-  </table></div>`;
+  const pctC = p => p == null ? 'var(--text4)' : p >= 80 ? 'var(--green)' : p >= 50 ? 'var(--yellow)' : 'var(--red)';
+  const meter = (l, a, n, color) => `<div class="ad2-zm"><span>${l}</span><span class="ad2-acm"><i style="width:${n ? a / n * 100 : 0}%;background:${color}"></i></span><b>${a == null ? '—' : a + '/' + n}</b></div>`;
 
-  /* ---- แท็บ: สาขา (สาขาที่เงียบที่สุดขึ้นก่อน · กดแถว = ดูแดชบอร์ดสาขานั้น) ---- */
-  const dAgo = d => { if (!d) return '<span class="ad2-mut">ยังไม่เคยสอน</span>'; const n = Math.floor((Date.now() - new Date(d).getTime()) / 864e5); return n <= 0 ? 'วันนี้' : `<span style="color:${n > 14 ? 'var(--red)' : 'var(--text)'}">${n} วันก่อน</span>`; };
-  const yn = v => v == null ? '<span class="ad2-mut">—</span>' : v ? '<span style="color:var(--green);font-weight:800">✓</span>' : '<span style="color:var(--red);font-weight:800">✗</span>';
-  const brSorted = bids.slice().sort((a, b) => st[a].trM - st[b].trM || (st[a].last || '').localeCompare(st[b].last || '') || a.localeCompare(b));
-  const brHtml = `<div class="ad2-note">เรียงสาขาที่สอนน้อยสุดในเดือนนี้ขึ้นก่อน · กดแถวเพื่อดูแดชบอร์ดของสาขานั้น</div>
-  <div class="table-wrap ad2-brwrap${_admBrAll ? ' all' : ''}"><table class="cards-on-mobile ad2-t ad2-click">
-    <thead><tr><th>สาขา</th><th>โซน</th><th>พนักงาน</th><th>สอนเดือนนี้</th><th>สอนล่าสุด</th><th>รอประเมิน</th><th>รอสอนใหม่</th><th>รายชื่อ</th><th>แผน</th></tr></thead>
-    <tbody>${brSorted.map((b, i) => { const x = st[b]; return `<tr class="${i >= 12 ? 'ad2-more' : ''}" onclick="setViewBranch('${b}');showPage('admin-dashboard')">
-      <td data-label="สาขา"><b style="color:var(--accent)">${b}</b> ${_escH(BRANCH_MASTER[b].name.replace(b + ' ', ''))}</td>
-      <td data-label="โซน">${_escH(_bcNick(BRANCH_MASTER[b].manager).nick)}</td><td data-label="พนักงาน">${x.emp}</td>
-      <td data-label="สอนเดือนนี้"><b style="color:${x.trM ? 'var(--text)' : 'var(--red)'}">${x.trM}</b></td><td data-label="สอนล่าสุด">${dAgo(x.last)}</td>
-      <td data-label="รอประเมิน">${x.pend || '<span class="ad2-mut">0</span>'}</td><td data-label="รอสอนใหม่">${x.wait ? `<b style="color:var(--red)">${x.wait}</b>` : '<span class="ad2-mut">0</span>'}</td>
-      <td data-label="รายชื่อ">${yn(x.roster)}</td><td data-label="แผน">${yn(x.plan)}</td></tr>`; }).join('')}</tbody>
-  </table></div>
-  ${bids.length > 12 ? `<button type="button" class="btn btn-sm btn-outline ad2-morebtn" onclick="_admBrAll=!_admBrAll;this.previousElementSibling.classList.toggle('all',_admBrAll);this.textContent=_admBrAll?'ย่อ':'ดูทั้งหมด ${bids.length} สาขา'">${_admBrAll ? 'ย่อ' : 'ดูทั้งหมด ' + bids.length + ' สาขา'}</button>` : ''}`;
+  /* ---- แท็บ: โซน (การ์ดต่อโซน · กด = ดูสาขาของโซนนั้น) ---- */
+  window._admZoneKeys = zRows.map(r => r.k);
+  const zoneHtml = `<div class="ad2-zg">${zRows.map((r, i) => `<button type="button" class="ad2-zc" onclick="_admBrZone=_admZoneKeys[${i}];_admSetTab('branch');_admBrPaint()">
+      <span class="ad2-zh"><b>โซน ${_escH(r.nick)}</b><span>${r.n} สาขา · ${r.emp} คน</span></span>
+      <span class="ad2-zb">${r.trM}<small>ครั้งที่สอนเดือนนี้</small></span>
+      ${meter('สาขาที่สอนแล้ว', r.act, r.n, 'var(--accent)')}${r.roster == null ? '' : meter('อัพเดทรายชื่อ', r.roster, r.n, 'var(--blue)')}${r.plan == null ? '' : meter('ทำแผน', r.plan, r.n, 'var(--purple)')}
+      <span class="ad2-zf"><span>ผ่าน <b style="color:${pctC(r.pass)}">${r.pass == null ? '—' : r.pass + '%'}</b></span><span>รอประเมิน <b>${r.pend}</b></span><span>รอสอนใหม่ <b style="color:${r.wait ? 'var(--red)' : 'var(--text)'}">${r.wait}</b></span></span>
+    </button>`).join('')}</div>`;
+
+  /* ---- แท็บ: สาขา (ผนังสาขา จัดกลุ่มตามโซน · กดช่อง = แดชบอร์ดสาขานั้น) ---- */
+  window._admBrData = bids.map(b => ({ b, nm: BRANCH_MASTER[b].name.replace(b + ' ', ''), z: BRANCH_MASTER[b].manager || 'ไม่ระบุเขต', ...st[b], ppl: undefined }));
+  const brHtml = `<div class="ad2-bf" id="ad2-bf"></div>
+    <div class="ad2-lg"><span><i style="background:var(--surface2);border:1px solid var(--border)"></i>ยังไม่สอนเดือนนี้</span><span><i style="background:#FFE4D3"></i>1–2 ครั้ง</span><span><i style="background:#FF9A5C"></i>3–4 ครั้ง</span><span><i style="background:#E85A0A"></i>5 ครั้งขึ้นไป</span>
+      <span class="ad2-lgd">จุด <b style="color:var(--blue)">●</b> อัพเดทรายชื่อแล้ว <b style="color:var(--purple)">●</b> ทำแผนแล้ว <b style="color:var(--red)">●</b> มีค้างสอนใหม่</span></div>
+    <div class="card ad2-pad" id="ad2-wall"></div>`;
+
+  /* ---- แท็บ: ผลตาม Module (แยก Service / Cook · แถบ = ผ่าน ไม่ผ่าน รอประเมิน) ---- */
+  const scT = _scopedTrainings();
+  const modStat = Object.entries(MODULES).map(([id, m]) => { const L = scT.filter(t => t.moduleId === id), ev = L.filter(t => t.eval), ps = ev.filter(t => isEvalPass(t.eval.result)).length;
+    return { id, m, n: L.length, ev: ev.length, ps, fl: ev.length - ps, wt: L.length - ev.length, pct: ev.length ? Math.round(ps / ev.length * 100) : null }; }).filter(x => x.n);
+  const modCol = (g, label) => { const L = modStat.filter(x => (x.m.group === 'Service') === (g === 'Service')); if (!L.length) return '';
+    const mx = Math.max(...L.map(x => x.n));
+    return `<div class="card ad2-mc"><div class="ad2-lh">${label}<span class="ad2-lhs">${L.reduce((n, x) => n + x.n, 0).toLocaleString('en-US')} ครั้ง</span></div>
+      ${L.map(x => `<button type="button" class="ad2-mr" onclick="openAdminModuleDetail('${x.id}')">
+        <span class="ad2-mn"><b>${_escH(x.m.name)}</b><span>สอน ${x.n} · ผ่าน <em style="color:var(--green)">${x.ps}</em> · ไม่ผ่าน <em style="color:var(--red)">${x.fl}</em>${x.wt ? ` · ยังไม่ประเมิน ${x.wt}` : ''}</span></span>
+        <span class="ad2-mbar" style="width:${Math.max(8, x.n / mx * 100)}%"><i style="flex:${x.ps};background:var(--green)"></i><i style="flex:${x.fl};background:var(--red)"></i><i style="flex:${x.wt};background:var(--border2)"></i></span>
+        <span class="ad2-mp" style="color:${pctC(x.pct)}">${x.pct == null ? '—' : x.pct + '%'}</span></button>`).join('')}</div>`; };
+  const modHtml = `<div class="ad2-note">นับทั้งหมดตั้งแต่เริ่มใช้ระบบ · ความยาวแถบ = จำนวนครั้งที่สอน · <b style="color:var(--green)">■</b> ผ่าน <b style="color:var(--red)">■</b> ไม่ผ่าน <b style="color:var(--border2)">■</b> ยังไม่ประเมิน · % = ผ่านจากที่ประเมินแล้ว · กดแถวเพื่อดูรายละเอียด</div>
+    <div class="ad2-grid">${modCol('Service', 'พนักงานบริการ (Service)')}${modCol('Cook', 'พนักงานครัว (Cook)')}</div>`;
+
+  /* ---- แท็บ: พนักงาน (กลุ่ม → ตำแหน่ง · อายุงาน · การสอนแยกตามตำแหน่ง) ---- */
+  const GRP = [['พนักงานบริการ', '#16A34A'], ['พนักงานครัว', '#DC2626'], ['ทีมผู้จัดการสาขา', '#1D4ED8']];
+  const qa = v => String(v).replace(/'/g, "\\'");
+  const empGrp = GRP.map(([g, c]) => { const E = activeEmps.filter(e => getPositionGroup(e.position) === g);
+    const P = positionsOfGroup(g).map(p => ({ p, n: E.filter(e => e.position === p).length })).filter(x => x.n).sort((x, y) => y.n - x.n), mx = Math.max(1, ...P.map(x => x.n));
+    return `<div class="card ad2-eg"><button type="button" class="ad2-egh" onclick="showEmpGroupModal('ALL','${qa(g)}')"><span><b style="color:${c}">${_escH(g)}</b><span>${activeEmps.length ? Math.round(E.length / activeEmps.length * 100) : 0}% ของพนักงาน</span></span><em style="color:${c}">${E.length}<small> คน</small></em></button>
+      ${P.map(x => `<button type="button" class="ad2-ep" onclick="showEmpPositionModal('ALL','${qa(x.p)}')"><span class="ad2-ept"><span>${_escH(x.p)}</span><b>${x.n}</b></span><span class="ad2-acm"><i style="width:${x.n / mx * 100}%;background:${c}"></i></span></button>`).join('') || '<div class="ad2-note">ไม่มีข้อมูล</div>'}</div>`; }).join('');
+  const TEN = [['น้อยกว่า 3 เดือน', 0, 3, '#B0B0B0'], ['3–6 เดือน', 3, 6, '#CA8A04'], ['6–12 เดือน', 6, 12, '#1D4ED8'], ['1–2 ปี', 12, 24, '#16A34A'], ['มากกว่า 2 ปี', 24, 9999, '#6B21A8']];
+  const nowB = new Date(Date.now() + 7 * 3600e3);
+  const tmo = e => { if (!e.startDate) return -1; const d = new Date(e.startDate); if (isNaN(d)) return -1; let mo = (nowB.getFullYear() - d.getFullYear()) * 12 + nowB.getMonth() - d.getMonth(); if (nowB.getDate() < d.getDate()) mo--; return mo; };
+  const tenN = TEN.map(([, mn, mx]) => activeEmps.filter(e => { const m = tmo(e); return m >= mn && m < mx; }).length), tenT = tenN.reduce((x, y) => x + y, 0) || 1;
+  const posT = {}; getBranchTrainings('ALL').forEach(t => (t.traineeIds || []).forEach(id => { const e = getEmployee(id); if (!e) return; const p = posT[e.position] = posT[e.position] || { g: getPositionGroup(e.position), n: 0, ev: 0, ps: 0 }; p.n++; if (t.eval) { p.ev++; if (isEvalPass(t.eval.result)) p.ps++; } }));
+  const posL = Object.entries(posT).sort((x, y) => y[1].n - x[1].n);
+  const gC = g => (GRP.find(x => x[0] === g) || [0, '#767676'])[1];
+  const empHtml = `<div class="ad2-eg3">${empGrp}</div>
+    <div class="ad2-grid" style="margin-top:14px">
+      <div class="card ad2-pad2"><div class="ad2-lh0">อายุงาน <span>${activeEmps.length.toLocaleString('en-US')} คน · กดเพื่อดูรายชื่อ</span></div>
+        <div class="ad2-stk">${TEN.map(([l, , , c], i) => tenN[i] ? `<i style="flex:${tenN[i]};background:${c}" title="${l}"></i>` : '').join('')}</div>
+        <div class="ad2-tl">${TEN.map(([l, mn, mx, c], i) => `<button type="button" onclick="showEmpTenureModal('ALL','${l}',${mn},${mx})"><i style="background:${c}"></i><span>${l}</span><b>${tenN[i]}</b><em>${Math.round(tenN[i] / tenT * 100)}%</em></button>`).join('')}</div></div>
+      <div class="card ad2-pad2"><div class="ad2-lh0">การสอนแยกตามตำแหน่ง <span>ครั้งที่ได้รับการสอน · กดดูว่าสอนอะไรไปบ้าง</span></div>
+        ${posL.length ? posL.map(([p, d]) => `<button type="button" class="ad2-ep" onclick="showPositionTrainingModal('ALL','${qa(p)}')"><span class="ad2-ept"><span><i class="ad2-gd" style="background:${gC(d.g)}"></i>${_escH(p)}</span><b>${d.n}<small>${d.ev ? ' · ผ่าน ' + Math.round(d.ps / d.ev * 100) + '%' : ''}</small></b></span><span class="ad2-acm"><i style="width:${d.n / posL[0][1].n * 100}%;background:${gC(d.g)}"></i></span></button>`).join('') : '<div class="ad2-note">ยังไม่มีข้อมูลการสอน</div>'}</div>
+    </div>`;
+
+  /* ---- แท็บ: ปฏิทินการสอน (วาดในกล่องของตัวเอง เปลี่ยนเดือนได้) ---- */
+  const calHtml = `<div class="ad2-grid ad2-calg"><div class="card ad2-pad2" id="ad2-cal"></div><div class="card ad2-pad2" id="ad2-mon"></div></div>`;
 
   /* ---- แท็บ: ล่าสุด (สองรายการหน้าตาเดียวกัน) ---- */
   const accS = new Set(bids);
@@ -18284,7 +18353,7 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
   const tabs = [['zone', 'โซน'], ['branch', 'สาขา'], ['mod', 'ผลตาม Module'], ['emp', 'พนักงาน'], ['cal', 'ปฏิทินการสอน'], ['recent', 'ล่าสุด']];
   if (!tabs.some(t => t[0] === _admDashTab)) _admDashTab = 'zone';
   const panel = (k, inner) => `<div class="ad2-panel${k === _admDashTab ? ' on' : ''}" data-k="${k}">${inner}</div>`;
-  window._admLegacyHtml = legacyHtml;   // แยกวาดในกล่องต่างหาก (HTML เดิมมีแท็กปิดเกิน ใส่ตรง ๆ แล้วหลุดออกมานอกกล่อง)
+  window._admLegacyHtml = '';   // ทุกแท็บวาดเองแล้ว ไม่ต้องย้ายการ์ดจากแดชบอร์ดเดิม
   return `<style>
     .ad2-sec{margin-bottom:18px}
     .ad2-h{font-size:14px;font-weight:800;color:var(--text);margin:0 2px 8px}.ad2-h span{font-weight:500;color:var(--text3);margin-left:6px;font-size:12.5px}
@@ -18312,7 +18381,6 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
     .ad2-mut{color:var(--text4)}
     .ad2-pc{white-space:nowrap}.ad2-bar{display:inline-block;width:64px;height:7px;border-radius:99px;background:var(--surface2);overflow:hidden;vertical-align:middle;margin-right:7px}.ad2-bar i{display:block;height:100%;border-radius:99px}
     .ad2-note{font-size:12.5px;color:var(--text3);margin:0 2px 8px}
-    .ad2-panel[data-k="cal"] .ad2-grid{max-width:820px}
     .ad2-brwrap:not(.all) .ad2-more{display:none}.ad2-morebtn{margin-top:10px}
     .ad2{max-width:1480px;margin:0 auto}
     .ad2-hero{position:relative;overflow:hidden;border-radius:20px;padding:24px 28px 22px;margin-bottom:14px;color:#fff;background:linear-gradient(120deg,#FF6B1A 0%,#FF8A3D 55%,#FFA05A 100%)}
@@ -18340,6 +18408,56 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
     .ad2-acm{display:flex;height:7px;border-radius:99px;background:var(--surface3);overflow:hidden}.ad2-acm i{display:block;height:100%}
     .ad2-acs{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--text3)}.ad2-acs span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .ad2-ac.hot{border-color:#FFC49E;background:linear-gradient(180deg,#FFF6EF,var(--surface))}.ad2-ac.hot .ad2-ach b{color:var(--accent)}
+    .ad2-tabs{gap:6px;border-bottom:0;margin-bottom:14px;padding:4px;background:var(--surface2);border-radius:14px;display:inline-flex;max-width:100%}
+    .ad2-tabs button{border-bottom:0;margin:0;border-radius:10px;padding:8px 16px;min-height:40px;font-weight:700;color:var(--text2)}
+    .ad2-tabs button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+    .ad2-tabs button:focus{outline:none}.ad2-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+    .ad2-zg{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+    .ad2-zc{font-family:inherit;text-align:left;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:9px;cursor:pointer;transition:border-color .12s,box-shadow .12s}
+    .ad2-zc:hover{border-color:var(--border2);box-shadow:var(--shadow)}
+    .ad2-zh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.ad2-zh b{font-size:17px;font-weight:800}.ad2-zh span{font-size:12px;color:var(--text3)}
+    .ad2-zb{font-size:34px;font-weight:800;line-height:1}.ad2-zb small{font-size:12.5px;font-weight:600;color:var(--text3);margin-left:6px}
+    .ad2-zm{display:grid;grid-template-columns:96px 1fr 44px;gap:8px;align-items:center;font-size:12.5px;color:var(--text2)}.ad2-zm b{text-align:right;font-size:12.5px}
+    .ad2-zf{display:flex;gap:14px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:10px;font-size:12.5px;color:var(--text3)}.ad2-zf b{font-size:13.5px;color:var(--text)}
+    .ad2-bf{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+    .ad2-chips{display:flex;gap:6px;flex-wrap:wrap}.ad2-chips button{font-family:inherit;font-size:13px;font-weight:700;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:6px 12px;cursor:pointer;color:var(--text2);min-height:36px}
+    .ad2-chips button b{color:var(--text3);margin-left:2px}.ad2-chips button.on{background:var(--text);border-color:var(--text);color:#fff}.ad2-chips button.on b{color:#FFB37F}
+    .ad2-zsel{max-width:200px}
+    .ad2-lg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--text2);margin:0 2px 10px}.ad2-lg i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-2px;margin-right:5px}.ad2-lgd{margin-left:auto}
+    .ad2-wr{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--border)}.ad2-wr:first-child{border-top:0}
+    .ad2-wz b{display:block;font-size:15px}.ad2-wz span{font-size:12px;color:var(--text3)}
+    .ad2-wt{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+    .ad2-tile{font-family:inherit;text-align:left;border:1px solid;border-radius:10px;padding:8px 9px;min-height:66px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:transform .08s,box-shadow .12s}
+    .ad2-tile:hover{box-shadow:var(--shadow);transform:translateY(-1px)}.ad2-tile b{font-size:13px;font-weight:800}
+    .ad2-tn{font-size:10.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ad2-td{display:flex;gap:4px;align-items:center}.ad2-td i{width:7px;height:7px;border-radius:50%}.ad2-td em{margin-left:auto;font-style:normal;font-weight:800;font-size:15px}
+    .ad2-mc{padding:0;margin:0;overflow:hidden}.ad2-lhs{font-size:12.5px;color:var(--text3);font-weight:600}
+    .ad2-mr{font-family:inherit;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--border);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 52px;gap:14px;align-items:center;padding:11px 18px;cursor:pointer;color:var(--text)}
+    .ad2-mr:hover{background:var(--surface2)}.ad2-mn b{display:block;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ad2-mn span{font-size:11.5px;color:var(--text3)}.ad2-mn em{font-style:normal;font-weight:700}
+    .ad2-mbar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--surface2)}.ad2-mbar i{display:block;height:100%}
+    .ad2-mp{font-size:15px;font-weight:800;text-align:right}
+    .ad2-eg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+    .ad2-eg,.ad2-pad2{margin:0;padding:16px 18px}
+    .ad2-egh{font-family:inherit;width:100%;background:none;border:0;border-bottom:1px solid var(--border);padding:0 0 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:flex-end;cursor:pointer;text-align:left}
+    .ad2-egh b{display:block;font-size:15px}.ad2-egh span span{font-size:12px;color:var(--text3)}.ad2-egh em{font-style:normal;font-size:30px;font-weight:800;line-height:1}.ad2-egh em small{font-size:12px;font-weight:600}
+    .ad2-ep{font-family:inherit;width:100%;background:none;border:0;padding:6px 0;display:flex;flex-direction:column;gap:5px;cursor:pointer;text-align:left;color:var(--text);border-radius:6px}
+    .ad2-ep:hover .ad2-ept span{text-decoration:underline}.ad2-ept{display:flex;justify-content:space-between;gap:8px;font-size:13px}.ad2-ept span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ad2-ept b small{font-weight:600;color:var(--text3);font-size:11.5px}
+    .ad2-gd{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+    .ad2-lh0{font-size:15px;font-weight:800;margin-bottom:12px}.ad2-lh0 span{font-size:12px;font-weight:500;color:var(--text3);margin-left:6px}
+    .ad2-stk{display:flex;height:14px;border-radius:99px;overflow:hidden;gap:2px;margin-bottom:12px}.ad2-stk i{display:block}
+    .ad2-tl{display:grid;gap:2px}.ad2-tl button{font-family:inherit;display:grid;grid-template-columns:12px 1fr auto 44px;gap:10px;align-items:center;background:none;border:0;padding:8px 6px;border-radius:8px;cursor:pointer;font-size:13px;text-align:left;color:var(--text)}
+    .ad2-tl button:hover{background:var(--surface2)}.ad2-tl i{width:12px;height:12px;border-radius:4px}.ad2-tl b{font-size:15px}.ad2-tl em{font-style:normal;color:var(--text3);font-size:12px;text-align:right}
+    .ad2-calg{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+    .ad2-calh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.ad2-calh div{text-align:center}.ad2-calh b{display:block;font-size:17px}.ad2-calh span{font-size:12px;color:var(--text3)}
+    .ad2-cgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.ad2-dw{text-align:center;font-size:11.5px;font-weight:700;color:var(--text3)}
+    .ad2-cd{font-family:inherit;aspect-ratio:1/1;border:0;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;min-height:36px}
+    .ad2-cd b{font-size:13px;font-weight:700}.ad2-cd span{font-size:11px;font-weight:800}.ad2-cd.today{box-shadow:0 0 0 2px var(--text)}.ad2-cd{aspect-ratio:auto;height:58px}.ad2-cd.fut{opacity:.45}.ad2-cd:hover{filter:brightness(.95)}
+    .ad2-mb{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;height:230px;align-items:end}
+    .ad2-mb button{font-family:inherit;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;background:none;border:0;cursor:pointer;padding:0}
+    .ad2-mb i{display:block;width:100%;max-width:34px;border-radius:7px 7px 3px 3px;background:#FFC49E;min-height:2px}.ad2-mb button.on i{background:var(--accent)}.ad2-mb button:hover i{background:#FF9A5C}
+    .ad2-mb em{font-style:normal;font-size:11.5px;font-weight:800;color:var(--text2)}.ad2-mb span{font-size:11px;color:var(--text3)}
+    @media(max-width:900px){.ad2-eg3{grid-template-columns:1fr}.ad2-calg{grid-template-columns:1fr}}
+    @media(max-width:640px){.ad2-tabs{display:flex;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}.ad2-cd{height:auto;aspect-ratio:1/1}.ad2-wr{grid-template-columns:1fr;gap:8px}.ad2-wt{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}.ad2-lgd{margin-left:0}
+      .ad2-mr{grid-template-columns:minmax(0,1fr) 48px;padding:10px 14px}.ad2-mbar{grid-column:1/-1;grid-row:2}.ad2-zsel{max-width:none;width:100%}.ad2-mb{height:170px;gap:3px}}
     .ad2-pad{padding:6px 18px 14px;margin:0}
     .ad2-panel .ad2-grid > .card,.ad2-panel .ad2-grid > .adm-card{margin:0}
     .ad2-list{padding:0;margin:0;overflow:hidden}
@@ -18369,11 +18487,11 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
   ${actHtml}
   <section class="ad2-card">
     <div class="ad2-tabs" role="tablist">${tabs.map(t => `<button type="button" role="tab" data-k="${t[0]}" class="${t[0] === _admDashTab ? 'on' : ''}" onclick="_admSetTab('${t[0]}')">${t[1]}</button>`).join('')}</div>
-    ${panel('zone', `<div class="card ad2-pad">${zoneHtml}</div>`)}
-    ${panel('branch', `<div class="card ad2-pad">${brHtml}</div>`)}
-    ${panel('mod', '<div class="ad2-grid"></div>')}
-    ${panel('emp', '<div class="ad2-grid"></div>')}
-    ${panel('cal', '<div class="ad2-grid"></div>')}
+    ${panel('zone', zoneHtml)}
+    ${panel('branch', brHtml)}
+    ${panel('mod', modHtml)}
+    ${panel('emp', empHtml)}
+    ${panel('cal', calHtml)}
     ${panel('recent', recentHtml)}
   </section>
   </div>`;
