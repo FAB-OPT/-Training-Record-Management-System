@@ -8398,6 +8398,7 @@ function _mobAccordion() {
   const main = document.getElementById('main-content'); if (!main) return;
   main.querySelectorAll('.card, .adm-card').forEach(card => {
     if (card.parentElement && card.parentElement.closest('.card, .adm-card')) return;
+    if (card.closest('.ad2')) return;   // แดชบอร์ดแบบใหม่แยกเป็นแท็บอยู่แล้ว ไม่ต้องพับซ้ำ
     if (card.querySelector(':scope > select, :scope .qs-filter, :scope select')) return;   // กล่องตัวกรองต้องเปิดไว้
     if (card.children.length < 2) return;
     const head = card.firstElementChild;
@@ -18168,7 +18169,7 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
     isAdminRole() ? { n: w.xfers.length, hot: true, l: 'คำขอย้ายสาขา', s: 'รออนุมัติ', go: "showPage('admin-transfers')" } : null,
     { n: w.pending.length, l: 'รอประเมินผล', s: w.dueSoon.length ? 'ใกล้หมดเวลา ' + w.dueSoon.length : 'ยังอยู่ในเวลา', hot: w.dueSoon.length > 0, go: "_adminTrainFilter='pending';showPage('admin-trainings')" },
     { n: w.expired.length, l: 'หมดเวลาประเมิน', s: 'เดือนนี้และเดือนก่อน', go: "_adminTrainFilter='expired';showPage('admin-trainings')" },
-    { n: rt.wait.length, l: 'รอสอนใหม่', s: late14 ? 'ค้างเกิน 14 วัน ' + late14 : 'ประเมิน/สอบไม่ผ่าน', hot: late14 > 0, go: "showPage('admin-reteach')" },
+    { n: rt.wait.length, l: 'รอสอนใหม่', s: late14 ? 'ค้างเกิน 14 วัน ' + late14 + ' รายการ' : 'ประเมิน/สอบไม่ผ่าน', hot: late14 > 0, go: "showPage('admin-reteach')" },
     rosterLeft == null ? null : { n: rosterLeft, l: 'ยังไม่อัพเดทรายชื่อ', s: dl, hot: pastDl, unit: 'สาขา', go: isAdminRole() ? "showPage('admin-branch-updates')" : "showPage('exec-alerts')" },
     planLeft == null ? null : { n: planLeft, l: 'ยังไม่ทำแผนการสอน', s: dl, hot: pastDl, unit: 'สาขา', go: "showPage('admin-plan-overview')" },
     dupN == null ? null : { n: dupN, l: 'รายชื่อพนักงานซ้ำ', s: 'กลุ่มที่ต้องลบหรือรวม', go: "showPage('admin-emp-dups')" },
@@ -18176,9 +18177,9 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
   ].filter(Boolean);
   const open = acts.filter(a => a.n), clear = acts.filter(a => !a.n);
   const actHtml = `<section class="ad2-sec">
-    <div class="ad2-h">ต้องจัดการ <span>${open.length ? open.reduce((n, a) => n + a.n, 0).toLocaleString('en-US') + ' รายการ · กดเพื่อไปที่หน้านั้น' : 'ไม่มีงานค้าง'}</span></div>
-    ${open.length ? `<div class="ad2-acts">${open.map(a => `<button type="button" class="ad2-act${a.hot ? ' hot' : ''}" onclick="${a.go}">
-        <b>${a.n.toLocaleString('en-US')}${a.unit ? `<small>${a.unit}</small>` : ''}</b><span class="ad2-al">${a.l}</span><span class="ad2-as">${_escH(a.s)}</span><i>›</i></button>`).join('')}</div>` : ''}
+    <div class="ad2-h">ต้องจัดการ <span>${open.length ? 'กดเพื่อไปที่หน้านั้น' : 'ไม่มีงานค้าง'}</span></div>
+    ${open.length ? `<div class="ad2-box"><div class="ad2-acts">${open.map(a => `<button type="button" class="ad2-act${a.hot ? ' hot' : ''}" onclick="${a.go}">
+        <b>${a.n.toLocaleString('en-US')}${a.unit ? `<small>${a.unit}</small>` : ''}</b><span class="ad2-al">${a.l}</span><span class="ad2-as">${_escH(a.s)}</span><i>›</i></button>`).join('')}</div></div>` : ''}
     ${clear.length ? `<div class="ad2-clear">✓ เคลียร์แล้ว: ${clear.map(a => a.l).join(' · ')}</div>` : ''}
   </section>`;
 
@@ -18187,13 +18188,13 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
   const kpi = (l, v, sub, tone) => `<div class="ad2-k"><div class="ad2-kl">${l}</div><div class="ad2-kv"${tone ? ` style="color:${tone}"` : ''}>${v}</div><div class="ad2-ks">${sub}</div></div>`;
   const kpiHtml = `<section class="ad2-sec">
     <div class="ad2-h">${mLabel} <span>ถึงวันนี้ · เทียบช่วงเดียวกันของเดือนก่อน</span></div>
-    <div class="ad2-kpis">
+    <div class="ad2-box"><div class="ad2-kpis">
       ${kpi('บันทึกการสอน', trM.toLocaleString('en-US'), delta == null ? 'เดือนก่อน 0' : `<b style="color:${delta >= 0 ? 'var(--green)' : 'var(--red)'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}%</b> จาก ${trPrev}`)}
       ${kpi('ผู้เรียน', ppl.size.toLocaleString('en-US') + '<small> คน</small>', activeEmps.length ? Math.round(ppl.size / activeEmps.length * 100) + '% ของพนักงาน' : '—')}
       ${kpi('สาขาที่มีการสอน', brActive + '<small>/' + bids.length + '</small>', bids.length - brActive ? 'ยังไม่มีการสอน ' + (bids.length - brActive) + ' สาขา' : 'ครบทุกสาขา')}
       ${kpi('ผ่านประเมิน', evM ? Math.round(passM / evM * 100) + '%' : '—', 'ประเมินเดือนนี้ ' + evM + ' รายการ', evM && passM / evM < 0.8 ? 'var(--red)' : '')}
       ${kpi('พนักงาน', activeEmps.length.toLocaleString('en-US') + '<small> คน</small>', 'บริการ ' + grpN('พนักงานบริการ') + ' · ครัว ' + grpN('พนักงานครัว') + ' · ผจก. ' + grpN('ทีมผู้จัดการสาขา'))}
-    </div>
+    </div></div>
   </section>`;
 
   /* ---- แท็บ: โซน ---- */
@@ -18238,21 +18239,23 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
 
   /* ---- แท็บ: ล่าสุด (สองรายการหน้าตาเดียวกัน) ---- */
   const accS = new Set(bids);
-  const nm = t => (t.traineeIds || []).map(id => (getEmployee(id) || {}).name).filter(Boolean).map(_escH).join(', ') || '—';
+  const cln = n => String(n || '').split(/\s+/).filter(x => x && !/^\(?[-–—.]+\)?$/.test(x)).join(' ');   // ตัด "- -" ที่สาขากรอกแทนช่องว่าง
+  const nm = t => (t.traineeIds || []).map(id => cln((getEmployee(id) || {}).name)).filter(Boolean).map(_escH).join(', ') || '—';
   const chip = t => !t.eval ? '<span class="ad2-chip wait">รอประเมิน</span>'
     : isEvalPass(t.eval.result) ? `<span class="ad2-chip ok">${_escH(getEvalResultShort(t.eval.result))}</span>`
     : `<span class="ad2-chip bad">ไม่ผ่าน · ระดับ ${_escH(t.eval.result)}</span>`;
   const dd = iso => { const d = new Date(iso); return isNaN(d) ? '<b>—</b>' : `<b>${d.getDate()}</b><span>${d.toLocaleDateString('th-TH', { month: 'short' })}</span>`; };
-  const li = (t, when, sub) => `<li onclick="viewTraining('${t.id}')"><div class="ad2-dt">${dd(when)}</div>
-      <div class="ad2-lm"><div class="ad2-lt">${_escH((MODULES[t.moduleId] || {}).name || t.moduleId)}</div><div class="ad2-ls">${sub}</div></div>${chip(t)}</li>`;
+  const li = (t, when, meta) => `<li onclick="viewTraining('${t.id}')"><div class="ad2-dt">${dd(when)}</div>
+      <div class="ad2-lm"><div class="ad2-lt">${_escH((MODULES[t.moduleId] || {}).name || t.moduleId)}</div><div class="ad2-ls"><b>${_escH(t.branchId)}</b>${nm(t)}</div></div>
+      <div class="ad2-rt">${chip(t)}<div class="ad2-rm">${meta}</div></div></li>`;
   const inAcc = (DB.trainings || []).filter(t => accS.has(t.branchId));
   const recentTr = inAcc.slice().sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || ''))).slice(0, 10);
   const recentEv = inAcc.filter(t => t.eval && t.eval.evalDate).sort((a, b) => String(b.eval.evalDate).localeCompare(String(a.eval.evalDate))).slice(0, 10);
   const recentHtml = `<div class="ad2-grid">
     <div class="card ad2-list"><div class="ad2-lh">บันทึกการสอนล่าสุด<button type="button" class="btn btn-sm btn-outline" onclick="showPage('admin-trainings')">ดูทั้งหมด</button></div>
-      <ul>${recentTr.map(t => li(t, t.date, `<b>${_escH(t.branchId)}</b> · ${nm(t)} · ผู้สอน ${_escH(t.trainerName || '—')}`)).join('') || '<li class="ad2-empty">ยังไม่มีบันทึก</li>'}</ul></div>
+      <ul>${recentTr.map(t => li(t, t.date, 'ผู้สอน ' + _escH(cln(t.trainerName) || '—'))).join('') || '<li class="ad2-empty">ยังไม่มีบันทึก</li>'}</ul></div>
     <div class="card ad2-list"><div class="ad2-lh">ผลประเมินล่าสุด<button type="button" class="btn btn-sm btn-outline" onclick="_adminTrainFilter='done';showPage('admin-trainings')">ดูทั้งหมด</button></div>
-      <ul>${recentEv.map(t => li(t, t.eval.evalDate, `<b>${_escH(t.branchId)}</b> · ${nm(t)} · ${_escH(String(t.eval.method || '').split('=')[1] || t.eval.method || '—').trim()} · ${_escH(new Date(t.eval.evalDate).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }))}`)).join('') || '<li class="ad2-empty">ยังไม่มีผลประเมิน</li>'}</ul></div>
+      <ul>${recentEv.map(t => li(t, t.eval.evalDate, `${_escH(String(String(t.eval.method || '').split('=')[1] || t.eval.method || '—').trim())} · ${_escH(new Date(t.eval.evalDate).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }))} น.`)).join('') || '<li class="ad2-empty">ยังไม่มีผลประเมิน</li>'}</ul></div>
   </div>`;
 
   const tabs = [['zone', 'โซน'], ['branch', 'สาขา'], ['mod', 'ผลตาม Module'], ['emp', 'พนักงาน'], ['cal', 'ปฏิทินการสอน'], ['recent', 'ล่าสุด']];
@@ -18262,16 +18265,18 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
   return `<style>
     .ad2-sec{margin-bottom:18px}
     .ad2-h{font-size:14px;font-weight:800;color:var(--text);margin:0 2px 8px}.ad2-h span{font-weight:500;color:var(--text3);margin-left:6px;font-size:12.5px}
-    .ad2-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
-    .ad2-act{position:relative;text-align:left;font-family:inherit;background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:10px;padding:11px 30px 11px 13px;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-height:44px;touch-action:manipulation;transition:transform .08s}
-    .ad2-act:hover{border-color:var(--border2);background:var(--surface2)}.ad2-act:active{transform:scale(.98)}
-    .ad2-act.hot{border-left-color:var(--accent)}.ad2-act.hot b{color:var(--accent)}
+    .ad2-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-sm)}
+    .ad2-box > div{margin:0 -1px -1px 0}   /* เส้นคั่นขวา/ล่างของช่องสุดท้ายถูกตัดทิ้ง เหลือแต่เส้นคั่นด้านใน */
+    .ad2-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+    .ad2-act{position:relative;text-align:left;font-family:inherit;background:none;border:0;box-shadow:inset -1px 0 0 var(--border),inset 0 -1px 0 var(--border);padding:14px 34px 14px 18px;cursor:pointer;display:flex;flex-direction:column;gap:3px;min-height:44px;touch-action:manipulation}
+    .ad2-act:hover{background:var(--surface2)}.ad2-act:hover i{color:var(--text);transform:translate(2px,-50%)}
+    .ad2-act.hot b{color:var(--accent)}.ad2-act.hot .ad2-as{color:var(--accent);font-weight:600}
     .ad2-act b{font-size:26px;font-weight:800;line-height:1.05;color:var(--text)}.ad2-act b small{font-size:13px;font-weight:600;color:var(--text3);margin-left:4px}
     .ad2-al{font-size:13.5px;font-weight:700;color:var(--text)}.ad2-as{font-size:12px;color:var(--text3)}
-    .ad2-act i{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;font-size:20px;color:var(--text4)}
+    .ad2-act i{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:20px;color:var(--text4);transition:transform .12s}
     .ad2-clear{margin-top:8px;font-size:12.5px;color:var(--green);font-weight:600}
-    .ad2-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
-    .ad2-k{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+    .ad2-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+    .ad2-k{padding:14px 18px;box-shadow:inset -1px 0 0 var(--border),inset 0 -1px 0 var(--border)}
     .ad2-kl{font-size:12.5px;color:var(--text3);font-weight:600}.ad2-kv{font-size:28px;font-weight:800;line-height:1.15;color:var(--text)}.ad2-kv small{font-size:14px;color:var(--text3);font-weight:600}
     .ad2-ks{font-size:12px;color:var(--text3);margin-top:2px}
     .ad2-tabs{display:flex;gap:2px;border-bottom:2px solid var(--border);overflow-x:auto;scrollbar-width:none;margin-bottom:12px}.ad2-tabs::-webkit-scrollbar{display:none}
@@ -18286,23 +18291,27 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
     .ad2-note{font-size:12.5px;color:var(--text3);margin:0 2px 8px}
     .ad2-panel[data-k="cal"] .ad2-grid{max-width:820px}
     .ad2-brwrap:not(.all) .ad2-more{display:none}.ad2-morebtn{margin-top:10px}
-    .ad2{max-width:1480px}
+    .ad2{max-width:1480px;margin:0 auto}
     .ad2-pad{padding:6px 18px 14px;margin:0}
     .ad2-panel .ad2-grid > .card,.ad2-panel .ad2-grid > .adm-card{margin:0}
     .ad2-list{padding:0;margin:0;overflow:hidden}
     .ad2-lh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--border);font-size:15px;font-weight:800;color:var(--text)}
     .ad2-list ul{list-style:none;margin:0;padding:0}
-    .ad2-list li{display:flex;align-items:center;gap:12px;padding:11px 18px;border-top:1px solid var(--border);cursor:pointer}
+    .ad2-list li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:14px;padding:10px 18px;border-top:1px solid var(--border);cursor:pointer}
     .ad2-list li:first-child{border-top:0}.ad2-list li:hover{background:var(--surface2)}
-    .ad2-dt{width:42px;flex-shrink:0;text-align:center;line-height:1.05;border-radius:8px;background:var(--surface2);padding:6px 0}
-    .ad2-dt b{display:block;font-size:17px;font-weight:800;color:var(--text)}.ad2-dt span{font-size:11px;color:var(--text3)}
+    .ad2-dt{text-align:center;line-height:1.05;border-radius:8px;background:var(--surface2);padding:5px 0}
+    .ad2-dt b{display:block;font-size:16px;font-weight:800;color:var(--text)}.ad2-dt span{font-size:10.5px;color:var(--text3)}
     .ad2-lm{flex:1;min-width:0}.ad2-lt{font-size:14px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .ad2-ls{font-size:12.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ad2-ls b{color:var(--accent)}
-    .ad2-chip{flex-shrink:0;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
-    .ad2-chip.ok{background:var(--green-light);color:var(--green)}.ad2-chip.bad{background:var(--red-light);color:var(--red)}.ad2-chip.wait{background:var(--surface2);color:var(--text3)}
-    .ad2-empty{color:var(--text3);justify-content:center;cursor:default}
+    .ad2-ls{font-size:12.5px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+    .ad2-ls b{display:inline-block;font-size:11px;font-weight:800;color:var(--accent);background:var(--accent-light);border-radius:5px;padding:0 6px;margin-right:7px;line-height:17px}
+    .ad2-rt{display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:0;max-width:210px}
+    .ad2-rm{font-size:11.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+    .ad2-chip{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap;line-height:17px}
+    .ad2-chip.ok{background:var(--green-light);color:var(--green)}.ad2-chip.bad{background:var(--red-light);color:var(--red)}.ad2-chip.wait{background:var(--yellow-light);color:var(--yellow)}
+    .ad2-list li.ad2-empty{display:block;text-align:center;color:var(--text3);cursor:default}
     @media(max-width:1100px){.ad2-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
-    @media(max-width:640px){.ad2-acts{grid-template-columns:1fr 1fr;gap:8px}.ad2-act b{font-size:22px}.ad2-kpis{grid-template-columns:1fr 1fr;gap:8px}.ad2-kv{font-size:23px}.ad2-k:last-child{grid-column:1/-1}}
+    @media(max-width:640px){.ad2-acts{grid-template-columns:1fr 1fr}.ad2-act{padding:12px 26px 12px 14px}.ad2-act b{font-size:22px}.ad2-kpis{grid-template-columns:1fr 1fr}.ad2-k{padding:12px 14px}.ad2-kv{font-size:23px}.ad2-k:last-child{grid-column:1/-1}
+      .ad2-list li{grid-template-columns:36px minmax(0,1fr);padding:10px 14px}.ad2-rt{grid-column:2;flex-direction:row;align-items:center;max-width:none;gap:8px}}
   </style>
   <div class="ad2">
   <div class="page-hero">
