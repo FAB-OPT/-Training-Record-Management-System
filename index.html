@@ -3273,6 +3273,8 @@ body.admin-user .btn-navy{background:var(--primary)}
 /* หน้าสาขาของ admin — ผังเขต (สีจากตัวแปรของระบบ) */
 .zm-legend{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--text2);margin:0 4px 12px}
 .zm-legend span{display:inline-flex;align-items:center;gap:7px}
+.zm-lg-btn[onclick]{cursor:pointer;padding:3px 10px 3px 3px;border-radius:999px;border:1px solid var(--border)}
+.zm-lg-btn[onclick]:hover,.zm-lg-btn.on{background:var(--accent-light);border-color:var(--accent)}
 .zm-zone{display:grid;grid-template-columns:210px 1fr;background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
 .zm-root{padding:18px 20px;color:#fff;display:flex;flex-direction:column;justify-content:center;gap:2px;
   background:linear-gradient(150deg,var(--accent) 0%,color-mix(in srgb,var(--accent) 72%,#7A2400) 100%)}
@@ -18745,7 +18747,18 @@ function _bcFlags(st) {
   if (!st.svc) f.push('ไม่มีคนบริการ');
   return f;
 }
+/* กดที่ "ต้องดู" / "ยังไม่มีคน" บนคำอธิบายสี = กรองให้เหลือเฉพาะสาขากลุ่มนั้น (กดซ้ำ = แสดงทั้งหมด) */
+let _bcOnly = '';
+function _bcToggleOnly(k) { _bcOnly = _bcOnly === k ? '' : k; filterBranches(); }
 function renderBranchCards(entries) {
+  /* นับจริงจากสาขาที่แสดงอยู่ · เดิมคำอธิบายสีเป็นตัวเลขตัวอย่าง (12 / 5 / 0) จึงดูเหมือนมี 5 สาขาที่ต้องดู */
+  const _cls = id => { const st = _bcStats(id); return !st.total ? 'none' : _bcFlags(st).length ? 'warn' : ''; };
+  const warnN = entries.filter(([id]) => _cls(id) === 'warn').length, noneN = entries.filter(([id]) => _cls(id) === 'none').length;
+  if (_bcOnly === 'warn' && !warnN || _bcOnly === 'none' && !noneN) _bcOnly = '';
+  const legend = `<div class="zm-legend"><span><b class="zm-cnt">คน</b>ตัวเลขในวงกลม = จำนวนพนักงาน</span>` +
+    `<span class="zm-lg-btn${_bcOnly === 'warn' ? ' on' : ''}"${warnN ? ` onclick="_bcToggleOnly('warn')" title="แสดงเฉพาะสาขาที่ไม่มีทีมผู้จัดการ / คนครัว / คนบริการ"` : ''}><b class="zm-cnt ${warnN ? 'warn' : ''}">${warnN}</b>${warnN ? 'สาขาที่ต้องดู (ไม่มีผู้จัดการ / ครัว / บริการ)' + (_bcOnly === 'warn' ? ' · กดเพื่อแสดงทั้งหมด' : ' · กดเพื่อดู') : '✓ ไม่มีสาขาที่ต้องดู'}</span>` +
+    `<span class="zm-lg-btn${_bcOnly === 'none' ? ' on' : ''}"${noneN ? ` onclick="_bcToggleOnly('none')"` : ''}><b class="zm-cnt none">${noneN}</b>${noneN ? 'สาขาที่ยังไม่มีคน' + (_bcOnly === 'none' ? ' · กดเพื่อแสดงทั้งหมด' : ' · กดเพื่อดู') : 'สาขาที่ยังไม่มีคน'}</span></div>`;
+  if (_bcOnly) entries = entries.filter(([id]) => _cls(id) === _bcOnly);
   if (!entries.length) return '<div class="card" style="text-align:center;color:var(--text3);padding:34px">🔍 ไม่พบสาขา</div>';
   const zones = {};
   entries.forEach(([id, b]) => { const k = b.manager || ''; (zones[k] = zones[k] || []).push([id, b, _bcStats(id)]); });
@@ -18755,7 +18768,7 @@ function renderBranchCards(entries) {
     _bcSort === 'most' ? (y[2].total - x[2].total) || x[0].localeCompare(y[0]) :
     _bcSort === 'least' ? (x[2].total - y[2].total) || x[0].localeCompare(y[0]) : x[0].localeCompare(y[0]));
   const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
-  return `<div class="zm-legend"><span><b class="zm-cnt">12</b>จำนวนคน</span><span><b class="zm-cnt warn">5</b>ต้องดู</span><span><b class="zm-cnt none">0</b>ยังไม่มีคน</span></div>` +
+  return legend +
     order.map(k => {
       const n = _bcNick(k), list = sortList(zones[k]);
       return `<section class="zm-zone">
