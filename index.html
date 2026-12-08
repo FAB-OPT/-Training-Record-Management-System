@@ -19131,6 +19131,8 @@ function openDeleteBranch(bid) {
 function adminViewBranch(bid) {
   const b=BRANCH_MASTER[bid]; const emps=getBranchEmployees(bid); const trains=getBranchTrainings(bid);
   const ev=trains.filter(t=>t.eval); const ps=ev.filter(t=>isEvalPass(t.eval.result));
+  const _dupG = _canFixEmpDups() ? _empDupGroups(bid) : [], _dupN = _dupG.length;
+  const _dupIds = new Set(_dupG.flatMap(g => g.list.map(e => e.id)));
   showModal(`${bid} — ${b.name.replace(bid+' ','')}`, `
     <div style="font-size:12px;color:var(--text2);margin-bottom:16px">ผู้ดูแล: ${b.manager}</div>
     <div class="grid-3" style="margin-bottom:16px">
@@ -19142,11 +19144,14 @@ function adminViewBranch(bid) {
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
       <div class="card-title">รายชื่อพนักงาน (${emps.length})</div>
-      ${isAdminRole() ? `<button class="btn btn-sm btn-navy" onclick="closeModal();adminAddEmpToBranch('${bid}')">+ เพิ่มพนักงาน</button>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+        ${_canFixEmpDups() ? `<button class="btn btn-sm ${_dupN ? 'btn-danger' : 'btn-outline'}" onclick="openEmpDupCheck('${bid}')" title="รหัส/ชื่อพนักงานที่ซ้ำกัน ที่เกี่ยวกับสาขานี้">🔍 ตรวจรายชื่อซ้ำ (${_dupN})</button>` : ''}
+        ${isAdminRole() ? `<button class="btn btn-sm btn-navy" onclick="closeModal();adminAddEmpToBranch('${bid}')">+ เพิ่มพนักงาน</button>` : ''}
+      </div>
     </div>
     <div class="table-wrap"><table class="cards-on-mobile mgr-emp-modal-table">
       <thead><tr><th>ชื่อ</th><th>ตำแหน่ง</th><th>สถานะ</th>${isAdminRole()?'<th>จัดการ</th>':''}</tr></thead>
-      <tbody>${emps.length===0?`<tr><td colspan="${isAdminRole()?4:3}" style="text-align:center;color:var(--text3)">ไม่มีพนักงาน</td></tr>`:emps.map(e=>`<tr><td data-label="ชื่อ">${e.name}</td><td data-label="ตำแหน่ง">${e.position}</td><td data-label="สถานะ">${_empStatusBadge(e)}</td>${isAdminRole()?`<td data-label="actions" style="white-space:nowrap"><button class="btn btn-sm btn-outline" style="margin-right:4px" onclick="closeModal();adminEditEmp('${e.id}','${bid}')">แก้ไข</button><button class="btn btn-sm btn-outline" style="margin-right:4px" onclick="closeModal();openTransferEmployee('${e.id}','${bid}')" title="ย้ายไปสาขาอื่น">🔁 ย้าย</button><button class="btn btn-sm btn-danger" onclick="confirmDeleteEmp('${e.id}','${bid}')">ลบ</button></td>`:''}</tr>`).join('')}
+      <tbody>${emps.length===0?`<tr><td colspan="${isAdminRole()?4:3}" style="text-align:center;color:var(--text3)">ไม่มีพนักงาน</td></tr>`:emps.map(e=>`<tr><td data-label="ชื่อ">${e.name}${_dupIds.has(e.id) ? ' <span class="badge" style="background:#FEE2E2;color:#B91C1C;font-size:10.5px;cursor:pointer" onclick="openEmpDupCheck(\''+bid+'\')" title="มีรายชื่อซ้ำ กดเพื่อตรวจ">⚠ ซ้ำ</span>' : ''}</td><td data-label="ตำแหน่ง">${e.position}</td><td data-label="สถานะ">${_empStatusBadge(e)}</td>${isAdminRole()?`<td data-label="actions" style="white-space:nowrap"><button class="btn btn-sm btn-outline" style="margin-right:4px" onclick="closeModal();adminEditEmp('${e.id}','${bid}')">แก้ไข</button><button class="btn btn-sm btn-outline" style="margin-right:4px" onclick="closeModal();openTransferEmployee('${e.id}','${bid}')" title="ย้ายไปสาขาอื่น">🔁 ย้าย</button><button class="btn btn-sm btn-danger" onclick="confirmDeleteEmp('${e.id}','${bid}')">ลบ</button></td>`:''}</tr>`).join('')}
       </tbody>
     </table></div>
   `, null, 'ปิด');
@@ -25465,7 +25470,11 @@ function adminEditEmpGlobal(empId) {
    "รวม" = ย้ายประวัติการสอน ผลประเมิน ผลสอบ หลักสูตร และแผนการสอน ไปไว้ที่รายการที่เก็บ แล้วลบรายการที่เหลือ
    จึงไม่มีประวัติหายเหมือนการกดลบเฉย ๆ */
 function _canFixEmpDups() { return currentUser?.type === 'admin' && !isBzmRole() && !isExecRole(); }
-function _empDupGroups() {
+function _empDupGroups(bid) {
+  const g = _empDupGroupsAll();
+  return bid ? g.filter(x => x.list.some(e => e.branchId === bid)) : g;
+}
+function _empDupGroupsAll() {
   const all = Object.values(DB.employees).flat().filter(Boolean);
   const out = [], seen = new Set();
   const byCode = {};
@@ -25490,8 +25499,9 @@ function _empDupKeeper(list) {   // เก็บรายการที่ม�
   const t = e => new Date(e.createdAt || 0).getTime() || 0;
   return list.slice().sort((a, b) => _empLinks(b.id).n - _empLinks(a.id).n || (_isEmpEnabled(b) - _isEmpEnabled(a)) || t(a) - t(b))[0];
 }
-function openEmpDupCheck() {
-  const groups = _empDupGroups();
+function openEmpDupCheck(bid) {
+  window._empDupBid = bid || '';
+  const groups = _empDupGroups(bid);
   const row = (g, gi, e, keep) => {
     const L = _empLinks(e.id);
     const made = e.createdAt && !isNaN(new Date(e.createdAt)) ? 'เพิ่มเมื่อ ' + fmtDate(e.createdAt) : '';
@@ -25503,6 +25513,7 @@ function openEmpDupCheck() {
         <div style="color:var(--text2)">สาขา <b style="color:var(--accent)">${_empBrLabel(e.branchId)}</b> · ${_escH(e.position || '—')}${made ? ' · ' + made : ''}</div>
         <div style="color:${L.n ? 'var(--text)' : 'var(--text3)'}">${L.n ? `ประวัติ: สอน ${L.tr} · หลักสูตร ${L.ch} · สอบ ${L.qz}` : 'ไม่มีประวัติผูกอยู่'}</div>
       </div>
+      <button type="button" class="btn btn-sm btn-danger" style="flex-shrink:0;align-self:center" onclick="event.preventDefault();event.stopPropagation();_empDupDelAsk('${e.id}')">ลบ</button>
     </label>`;
   };
   const card = (g, gi) => {
@@ -25520,9 +25531,10 @@ function openEmpDupCheck() {
   showModal('🔍 ตรวจรายชื่อซ้ำ', groups.length ? `
     <div style="font-size:12.5px;color:var(--text2);line-height:1.6;margin-bottom:12px;padding:10px 12px;background:var(--accent-light);border-radius:8px">
       พบรหัสซ้ำ <b>${codeN}</b> กลุ่ม · ชื่อซ้ำรหัสต่าง <b>${groups.length - codeN}</b> กลุ่ม<br>
-      เลือกรายการที่จะเก็บ (ระบบเลือกรายการที่มีประวัติมากสุดไว้ให้) แล้วกด <b>รวม</b>: ประวัติการสอน ผลสอบ หลักสูตร และแผนการสอนของรายการอื่นจะย้ายมาที่รายการที่เก็บ แล้วรายการอื่นจะถูกลบ
+      กด <b>ลบ</b> ที่รายการที่ไม่ต้องการได้เลย หรือเลือกรายการที่จะเก็บแล้วกด <b>รวม</b>: ประวัติการสอน ผลสอบ หลักสูตร และแผนการสอนของรายการอื่นจะย้ายมาที่รายการที่เก็บก่อนลบ (ระบบเลือกรายการที่มีประวัติมากสุดไว้ให้)
     </div>
-    ${groups.map(card).join('')}` : '<div style="padding:28px;text-align:center;color:var(--text3)">✓ ไม่พบรายชื่อซ้ำ</div>', null, undefined, 'ปิด');
+    ${groups.map(card).join('')}` : '<div style="padding:28px;text-align:center;color:var(--text3)">✓ ไม่พบรายชื่อซ้ำ</div>',
+    bid ? () => adminViewBranch(bid) : null, bid ? '‹ กลับไปหน้าสาขา ' + _escH(bid) : undefined, 'ปิด');
 }
 function _empDupMergeAsk(gi) {
   const g = (window._empDupG || [])[gi]; if (!g) return;
@@ -25530,8 +25542,20 @@ function _empDupMergeAsk(gi) {
   const keep = g.list.find(e => e.id === (sel && sel.value)); if (!keep) return;
   const drop = g.list.filter(e => e.id !== keep.id);
   showConfirm(`เก็บ <b>${_escH(keep.name)}</b> (${_escH(keep.empCode || '—')} · สาขา ${_escH(keep.branchId)})<br>ย้ายประวัติแล้วลบอีก ${drop.length} รายการ:${_empDupListHtml(drop)}`,
-    () => { const n = _empMerge(keep.id, drop.map(e => e.id)); notify('รวมรายชื่อแล้ว · ย้ายประวัติ ' + n + ' รายการ'); openEmpDupCheck(); },
+    () => { const n = _empMerge(keep.id, drop.map(e => e.id)); notify('รวมรายชื่อแล้ว · ย้ายประวัติ ' + n + ' รายการ'); openEmpDupCheck(window._empDupBid); },
     { title: 'รวมรายชื่อซ้ำ', icon: '🔗', danger: false, confirmText: 'รวมรายชื่อ' });
+}
+/* ลบรายการซ้ำทีละรายการ · ถ้ามีประวัติผูกอยู่ เตือนก่อนว่าประวัตินั้นจะหาคนไม่เจอ (แนะนำใช้ รวม) */
+function _empDupDelAsk(id) {
+  const e = getEmployee(id); if (!e) return;
+  const L = _empLinks(id);
+  const warn = L.n ? `<div style="margin-top:10px;padding:10px 12px;background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;color:#991B1B;font-size:12.5px;line-height:1.55">⚠ รายการนี้มีประวัติ สอน ${L.tr} · หลักสูตร ${L.ch} · สอบ ${L.qz}<br>ลบแล้วประวัติเหล่านี้จะไม่ผูกกับใคร ถ้าต้องการเก็บประวัติ ให้ใช้ <b>รวม</b> แทน</div>` : '';
+  showConfirm(`ลบรายการนี้ออกจากระบบถาวร${_empDupListHtml([e])}${warn}`, () => {
+    if (DB.employees[e.branchId]) DB.employees[e.branchId] = DB.employees[e.branchId].filter(x => x.id !== id);
+    gsDel('employees', id);
+    notify('ลบรายชื่อซ้ำแล้ว');
+    openEmpDupCheck(window._empDupBid);
+  }, { title: 'ลบรายชื่อซ้ำ', icon: '🗑', confirmText: 'ลบรายการนี้' });
 }
 function _empMerge(keepId, dropIds) {
   const K = String(keepId), D = new Set(dropIds.map(String)); let moved = 0;
