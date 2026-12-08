@@ -3937,9 +3937,11 @@ const ALL_ADMIN_PAGES = [
   { page: 'admin-manage',          icon: '👥',  label: 'จัดการสาขา & พนักงาน' },
   { page: 'admin-transfers',       icon: '🔁',  label: 'โยกย้ายสาขา' },
   { page: 'admin-branch-updates',  icon: '🔄',  label: 'ประวัติการอัพเดทพนักงาน' },
+  { page: 'admin-emp-dups',        icon: '👥',  label: 'รายชื่อพนักงานซ้ำ' },
   { page: 'admin-plan-overview',   icon: '📅',  label: 'แผนการสอนงาน' },
   { page: 'admin-plan-ack',        icon: '✅',  label: 'BZM รับทราบแผน' },
   { page: 'admin-trainings',       icon: '📚',  label: 'บันทึกการสอน' },
+  { page: 'admin-reteach',         icon: '↻',   label: 'ประเมินไม่ผ่าน · สอนทบทวน' },
   { page: 'admin-course-history',  icon: '🎓',  label: 'ประวัติการอบรม' },
   { page: 'admin-training-plan',   icon: '📅',  label: 'จัดอบรม' },
   { page: 'admin-quiz',            icon: '📝',  label: 'จัดการข้อสอบ' },
@@ -8129,9 +8131,11 @@ const ADMIN_NAV_ITEMS = [
   { page: 'admin-manage',          icon: '👥',  label: 'จัดการ' },
   { page: 'admin-transfers',       icon: '🔁',  label: 'โยกย้าย' },
   { page: 'admin-branch-updates',  icon: '🔄',  label: 'อัพเดทพนักงาน' },
+  { page: 'admin-emp-dups',        icon: '👥',  label: 'รายชื่อซ้ำ' },
   { page: 'admin-plan-overview',   icon: '📅',  label: 'แผนสอน' },
   { page: 'admin-plan-ack',        icon: '✅',  label: 'BZM รับทราบ' },
   { page: 'admin-trainings',       icon: '📚',  label: 'การสอน' },
+  { page: 'admin-reteach',         icon: '↻',   label: 'ไม่ผ่าน/สอนทบทวน' },
   { page: 'admin-course-history',  icon: '🎓',  label: 'หลักสูตร' },
   { page: 'admin-training-plan',   icon: '📅',  label: 'จัดอบรม' },
   { page: 'admin-quiz',            icon: '📝',  label: 'ข้อสอบ' },
@@ -8147,6 +8151,7 @@ const BZM_NAV_ITEMS = [
   { page: 'admin-manage',          icon: '👥',  label: 'สาขา' },
   { page: 'admin-plan-overview',   icon: '📅',  label: 'แผนการสอน' },
   { page: 'admin-trainings',       icon: '📚',  label: 'การสอน' },
+  { page: 'admin-reteach',         icon: '↻',   label: 'ไม่ผ่าน/สอนทบทวน' },
   { page: 'admin-course-history',  icon: '🎓',  label: 'หลักสูตร' },
   { page: 'admin-cases',           icon: '📨',  label: 'เคส' },
   { page: 'exec-alerts',           icon: '🚨',  label: 'แจ้งเตือน' },
@@ -8184,6 +8189,8 @@ const _bnavMoreLabels = {
   'admin-reports':    'ออกรายงาน',
   'admin-training-plan': 'จัดอบรม',
   'exec-alerts':      'แจ้งเตือนสำคัญ',
+  'admin-emp-dups':   'รายชื่อพนักงานซ้ำ',
+  'admin-reteach':    'ประเมินไม่ผ่าน · สอนทบทวน',
   'admin-voc-train':  'เสียงลูกค้า',
   'cases':            'ติดต่อ Admin',
   'reports':          'ออกรายงาน',
@@ -8256,6 +8263,8 @@ const _SIDEBAR_LABELS = {
   'admin-branch-updates': { admin: 'ประวัติการอัพเดทพนักงาน',          bzm: '',                            exec: '' },
   'admin-trainings':      { admin: 'บันทึกการสอนและประเมินผล',       bzm: 'ติดตามการสอน',                exec: 'ติดตามการสอน' },
   'admin-plan-ack':       { admin: 'BZM รับทราบแผน',                  bzm: '',                            exec: '' },
+  'admin-emp-dups':       { admin: 'รายชื่อพนักงานซ้ำ',               bzm: '',                            exec: '' },
+  'admin-reteach':        { admin: 'ประเมินไม่ผ่าน · สอนทบทวน',       bzm: 'ประเมินไม่ผ่าน · สอนทบทวน',   exec: 'ประเมินไม่ผ่าน · สอนทบทวน' },
   'admin-plan-overview':  { admin: 'แผนการสอนงาน',                   bzm: 'แผนการสอนงานในโซน',           exec: 'แผนการสอนงาน' },
   'admin-course-history': { admin: 'ประวัติการอบรมหลักสูตร',          bzm: 'ประวัติการอบรม',              exec: 'ประวัติการอบรม' },
   'admin-training-plan':  { admin: 'จัดอบรม · ใบรายชื่อผู้เข้าอบรม',    bzm: '',                            exec: '' },
@@ -8278,6 +8287,8 @@ const NAV_SECTION = {
   'admin-dashboard':      'เมนูหลัก',
   'admin-manage':         'เมนูหลัก',
   'admin-trainings':      'เมนูหลัก',
+  'admin-reteach':        'ติดตาม & ประเมิน',
+  'admin-emp-dups':       'การจัดการข้อมูล',
   'admin-course-history': 'เมนูหลัก',
   'admin-training-plan':  'เมนูหลัก',
   'admin-quiz':           'ติดตาม & ประเมิน',
@@ -8337,6 +8348,8 @@ function showPage(page) {
     'admin-trainings': renderAdminTrainings, 'admin-evaluations': renderAdminEvaluations,
     'admin-plan-overview': renderAdminPlanOverviewPage,
     'admin-plan-ack': renderAdminPlanAck,
+    'admin-emp-dups': renderAdminEmpDups,
+    'admin-reteach': renderAdminReteach,
     'admin-course-history': renderAdminCourseHistory,
     'admin-quiz': renderAdminQuiz, 'admin-quiz-stats': renderQuizStatsPage, 'admin-reports': renderAdminReports,
     'admin-bzm': () => { _adminManageTab = 'bzm'; return renderAdminManage(); },
@@ -19215,11 +19228,14 @@ function adminAddEmpToBranch(bid) {
 <option value="Restaurant Manager">Restaurant Manager</option></select></div>
     </div>
     <div class="form-row">
+      <div><label class="form-label">ชื่อเล่น</label><input class="form-input" id="emp-nick" maxlength="30" placeholder="ไม่บังคับ · ระบบใส่ในวงเล็บต่อท้ายชื่อให้"></div>
+    </div>
+    <div class="form-row">
       <div><label class="form-label">วันเริ่มงาน <span class="req">*</span></label><input class="form-input" type="date" id="emp-start"></div>
       ${_empStatusFormHtml('active', '')}
     </div>`, () => {
     const empCode2 = document.getElementById('emp-code').value.trim();
-    const name = document.getElementById('emp-name').value.trim();
+    const _spN = _splitNick(document.getElementById('emp-name').value); const name = _joinNick(_spN.name, document.getElementById('emp-nick').value.trim() || _spN.nick);
     const pos = document.getElementById('emp-pos').value.trim();
     const start = document.getElementById('emp-start').value;
     const st = _readEmpStatusForm(); if (!st) return;
@@ -21665,8 +21681,8 @@ function deleteTransferRequestRow(id) {
 // + แถบ "งานที่รอคุณ" บนแดชบอร์ด · ฝั่งสาขาไม่เปลี่ยน
 const NAV_GROUP_V2 = [
   ['ภาพรวม',            ['admin-dashboard', 'exec-alerts']],
-  ['คนและสาขา',          ['admin-manage', 'admin-transfers', 'admin-branch-updates']],
-  ['การสอนงาน',          ['admin-plan-overview', 'admin-plan-ack', 'admin-trainings', 'admin-voc-train']],
+  ['คนและสาขา',          ['admin-manage', 'admin-transfers', 'admin-branch-updates', 'admin-emp-dups']],
+  ['การสอนงาน',          ['admin-plan-overview', 'admin-plan-ack', 'admin-trainings', 'admin-reteach', 'admin-voc-train']],
   ['อบรมและข้อสอบ',      ['admin-course-history', 'admin-training-plan', 'admin-quiz', 'admin-quiz-stats']],
   ['ติดตามและรายงาน',    ['exec-leaderboard', 'admin-cases', 'admin-reports']],
   ['ระบบ',              ['admin-users', 'admin-chat-logs']],
@@ -21697,6 +21713,8 @@ function _paintNavBadges() {
     'admin-manage':    w.xfers.length,
     'admin-trainings': w.pending.length,
   };
+  try { if (_canFixEmpDups()) n['admin-emp-dups'] = _empDupGroups().length; } catch (_) {}
+  try { n['admin-reteach'] = _reteachData().wait.length; } catch (_) {}
   n['admin-dashboard'] = w.xfers.length + w.pending.length + w.expired.length + w.cases.length;
   document.querySelectorAll('#sidebar-nav .nav-item').forEach(el => {
     const page = (el.id || '').replace('nav-', '');
@@ -21851,9 +21869,10 @@ function adminEditEmp(empId, bid) {
     ${xferBlock}
     <div class="form-row">
       <div><label class="form-label">รหัสพนักงาน <span class="req">*</span></label><input class="form-input" id="emp-code-edit" value="${_escH(e.empCode||'')}" placeholder="เช่น 267032"></div>
+      <div><label class="form-label">ชื่อเล่น</label><input class="form-input" id="emp-nick" maxlength="30" value="${_escH(_splitNick(e.name).nick)}" placeholder="ไม่บังคับ · ระบบใส่ในวงเล็บต่อท้ายชื่อให้"></div>
     </div>
     <div class="form-row">
-      <div><label class="form-label">ชื่อ - นามสกุล</label><input class="form-input" id="emp-name" value="${e.name}"></div>
+      <div><label class="form-label">ชื่อ - นามสกุล</label><input class="form-input" id="emp-name" value="${_escH(_splitNick(e.name).name)}"></div>
       <div><label class="form-label">ตำแหน่ง</label><select class="form-select" id="emp-pos"><option value="">-- เลือกตำแหน่ง --</option><option value="Service Basic P/T" ${e.position==="Service Basic P/T"?"selected":""}>Service Basic P/T</option>
 <option value="Service Basic" ${e.position==="Service Basic"?"selected":""}>Service Basic</option>
 <option value="Service Silver P/T" ${e.position==="Service Silver P/T"?"selected":""}>Service Silver P/T</option>
@@ -21881,7 +21900,7 @@ function adminEditEmp(empId, bid) {
     if (codeErr2) { notify(codeErr2, 'error'); return; }
     const wasEnabled2 = _isEmpEnabled(e);
     _empCodeApply(e, newCode2);
-    e.name=document.getElementById('emp-name').value.trim();
+    { const _sp = _splitNick(document.getElementById('emp-name').value); e.name = _joinNick(_sp.name, document.getElementById('emp-nick').value.trim() || _sp.nick); }
     e.position=document.getElementById('emp-pos').value.trim();
     e.startDate=document.getElementById('emp-start').value;
     e.status=st.status;
@@ -25293,6 +25312,110 @@ function renderExecAlerts() {
   `;
 }
 
+/* ===== เมนู "ประเมินไม่ผ่าน · สอนทบทวน" =====
+   รอสอนใหม่ = ผู้เรียนที่ประเมินไม่ผ่าน (ระดับ 1-2) หรือสอบไม่ผ่านครบจำนวนครั้ง แล้วยังไม่มีบันทึกการสอนหัวข้อเดิมหลังจากนั้น
+   สอนใหม่แล้ว = บันทึกที่เป็นการสอนครั้งที่ 2 ขึ้นไป (สอนซ้ำหลังไม่ผ่าน) พร้อมผลล่าสุด
+   สอนทบทวน = สอนหัวข้อที่เคยสอนและผ่านไปแล้ว */
+let _rtTab = 'wait', _rtBranch = '';
+function _rtSet(k, v) { if (k === 'tab') _rtTab = v; else _rtBranch = v; showPage('admin-reteach'); }
+function _rtFailWhy(t, id) {
+  const ev = evalOf(t, id);
+  if (ev && ev.result != null && ev.result !== '' && !isEvalPass(ev.result)) return { k: 'eval', txt: 'ประเมินไม่ผ่าน · ระดับ ' + ev.result };
+  const st = _quizPeople(t).length ? _quizPersonStatus(t.id, id) : _quizPersonStatus(t.id);
+  if (st.locked) return { k: 'quiz', txt: 'สอบไม่ผ่านครบ ' + QUIZ_MAX_ATTEMPTS + ' ครั้ง · สูงสุด ' + st.best + '%' };
+  return null;
+}
+function _reteachData() {
+  const acc = new Set(getAccessibleBranches());
+  const trs = (DB.trainings || []).filter(t => acc.has(t.branchId) && (!_rtBranch || t.branchId === _rtBranch));
+  const byKey = {};   // ทุกสาขา เพราะผู้เรียนอาจย้ายสาขาแล้วไปสอนใหม่ที่สาขาใหม่
+  (DB.trainings || []).forEach(o => (o.traineeIds || []).forEach(id => { const k = id + '|' + o.moduleId; (byKey[k] = byKey[k] || []).push(o); }));
+  const now = Date.now(), wait = [], done = [], review = [];
+  trs.forEach(t => {
+    if (_trainingFailed(t)) (t.traineeIds || []).forEach(id => {
+      const e = getEmployee(id); if (!e || !_isEmpEnabled(e)) return;
+      const why = _rtFailWhy(t, id); if (!why) return;
+      const td = new Date(t.date || 0);
+      const later = (byKey[id + '|' + t.moduleId] || []).some(o => o.id !== t.id && new Date(o.date || 0) > td && (o.subtopics || []).some(x => (t.subtopics || []).includes(x)));
+      if (!later) wait.push({ t, e, why, days: Math.max(0, Math.floor((now - td.getTime()) / 864e5)) });
+    });
+    const r = _teachRoundShown(t);
+    if (r.round > 1) done.push({ t, r }); else if (r.review) review.push({ t, r });
+  });
+  wait.sort((a, b) => b.days - a.days);
+  const byDate = (a, b) => new Date(b.t.date || 0) - new Date(a.t.date || 0);
+  done.sort(byDate); review.sort(byDate);
+  return { wait, done, review };
+}
+function _rtResult(t) {
+  if (_trainingFailed(t)) return '<span class="badge" style="background:#FEE2E2;color:#B91C1C">✗ ไม่ผ่าน</span>';
+  if (t.eval) return '<span class="badge badge-green">✓ ผ่าน</span>';
+  return '<span class="badge" style="background:var(--surface2);color:var(--text3)">รอประเมิน</span>';
+}
+function renderAdminReteach() {
+  const d = _reteachData();
+  const bids = getAccessibleBranches().filter(b => BRANCH_MASTER[b]).slice().sort();
+  if (!['wait', 'done', 'review'].includes(_rtTab)) _rtTab = 'wait';
+  const mod = id => _escH((MODULES[id] || {}).name || id);
+  const subs = t => (t.subtopics || []).length ? `<div class="rt-sub">${(t.subtopics || []).map(_escH).join(' · ')}</div>` : '';
+  const br = bid => `<b style="color:var(--accent)">${_escH(bid)}</b> ${_escH(String((BRANCH_MASTER[bid] || {}).name || '').replace(bid + ' ', ''))}`;
+  const names = t => (t.traineeIds || []).map(id => (getEmployee(id) || {}).name).filter(Boolean).map(_escH).join(', ') || '—';
+  const row = (main, meta, right, id) => `<div class="rt-row" onclick="viewTraining('${id}')">
+      <div style="flex:1;min-width:0"><div class="rt-main">${main}</div><div class="rt-meta">${meta}</div></div>
+      <div class="rt-right">${right}</div></div>`;
+  const LIM = 200, more = n => n > LIM ? `<div style="text-align:center;color:var(--text3);font-size:12.5px;padding:10px">…และอีก ${n - LIM} รายการ (เลือกสาขาเพื่อดูเพิ่ม)</div>` : '';
+  let body = '';
+  if (_rtTab === 'wait') body = d.wait.length ? d.wait.slice(0, LIM).map(x => row(
+      `${_escH(x.e.name)} · ${mod(x.t.moduleId)}`,
+      `${br(x.t.branchId)} · สอนเมื่อ ${_escH(fmtDate(x.t.date))} · ผู้สอน ${_escH(x.t.trainerName || '—')}${subs(x.t)}`,
+      `<span class="badge" style="background:${x.why.k === 'eval' ? '#FEE2E2;color:#B91C1C' : '#FEF3C7;color:#92400E'}">${_escH(x.why.txt)}</span>
+       <span class="rt-days${x.days > 14 ? ' hot' : ''}">รอสอนใหม่ ${x.days} วัน</span>
+       <span class="rt-days">↻ ครั้งถัดไป = ครั้งที่ ${(_teachRoundShown(x.t).round || 1) + 1}</span>`, x.t.id)).join('') + more(d.wait.length)
+    : '<div class="rt-empty">✓ ไม่มีผู้เรียนที่ค้างสอนใหม่</div>';
+  else {
+    const list = _rtTab === 'done' ? d.done : d.review;
+    body = list.length ? list.slice(0, LIM).map(x => row(
+      `${names(x.t)} · ${mod(x.t.moduleId)}`,
+      `${br(x.t.branchId)} · ${_escH(fmtDate(x.t.date))} · ผู้สอน ${_escH(x.t.trainerName || '—')}${subs(x.t)}`,
+      `${_rtTab === 'done' ? `<span class="badge" style="background:#FFEDD5;color:#C2410C">↻ สอนครั้งที่ ${x.r.round}</span>` : '<span class="badge" style="background:#E0F2FE;color:#075985">🔁 สอนทบทวน</span>'} ${_rtResult(x.t)}`, x.t.id)).join('') + more(list.length)
+      : `<div class="rt-empty">ยังไม่มี${_rtTab === 'done' ? 'การสอนใหม่หลังไม่ผ่าน' : 'การสอนทบทวน'}</div>`;
+  }
+  const passAfter = d.done.filter(x => x.t.eval && !_trainingFailed(x.t)).length;
+  const tab = (k, label, n) => `<button type="button" class="${_rtTab === k ? 'on' : ''}" onclick="_rtSet('tab','${k}')">${label}<i>${n}</i></button>`;
+  const card = (icon, label, n, color, sub) => `<div class="stat-card" style="border:1px solid var(--border)"><div style="font-size:24px">${icon}</div><div><div class="stat-label" style="font-size:12.5px;color:var(--text3)">${label}</div><div style="font-size:28px;font-weight:800;line-height:1.1;color:${color}">${n}</div>${sub ? `<div style="font-size:11.5px;color:var(--text3)">${sub}</div>` : ''}</div></div>`;
+  return `<style>
+    .rt-tabs{display:flex;gap:4px;border-bottom:2px solid var(--border);overflow-x:auto;margin-bottom:4px}
+    .rt-tabs button{font:800 14px inherit;font-family:inherit;border:0;background:none;padding:11px 15px;cursor:pointer;color:var(--text2);white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-2px}
+    .rt-tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+    .rt-tabs i{font-style:normal;font-size:12px;background:var(--surface2);border-radius:99px;padding:1px 8px;margin-left:6px}
+    .rt-tabs button.on i{background:var(--accent);color:#fff}
+    .rt-row{display:flex;gap:12px;align-items:center;padding:12px 6px;border-top:1px solid var(--border);cursor:pointer}
+    .rt-row:first-child{border-top:0}.rt-row:hover{background:var(--surface2)}
+    .rt-main{font-size:14.5px;font-weight:700;color:var(--text)}.rt-meta{font-size:12.5px;color:var(--text3);margin-top:2px;line-height:1.55}
+    .rt-sub{color:var(--text2)}
+    .rt-right{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0;text-align:right}
+    .rt-days{font-size:12px;color:var(--text3);white-space:nowrap}.rt-days.hot{color:#B91C1C;font-weight:700}
+    .rt-empty{padding:28px;text-align:center;color:var(--text3);font-size:13.5px}
+    @media(max-width:640px){.rt-row{flex-direction:column;align-items:stretch}.rt-right{align-items:flex-start;flex-direction:row;flex-wrap:wrap}}
+  </style>
+  <div class="page-hero">
+    <div class="page-hero-body">
+      <div class="page-hero-title">↻ ประเมินไม่ผ่าน · สอนทบทวน</div>
+      <div class="page-hero-sub">ผู้เรียนที่ประเมินระดับ 1-2 หรือสอบไม่ผ่านครบ ${QUIZ_MAX_ATTEMPTS} ครั้ง และติดตามการสอนใหม่${isBzmRole() ? ' · ในโซนของคุณ' : ''} · กดรายการเพื่อดูบันทึก</div>
+    </div>
+    ${bids.length > 1 ? `<select class="form-select" style="max-width:280px" onchange="_rtSet('branch', this.value)"><option value="">ทุกสาขา (${bids.length})</option>${bids.map(b => `<option value="${b}"${b === _rtBranch ? ' selected' : ''}>${_escH(_bName(b))}</option>`).join('')}</select>` : ''}
+  </div>
+  <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+    ${card('⏳', 'รอสอนใหม่', d.wait.length, d.wait.length ? '#B91C1C' : 'var(--green)', 'คน-หัวข้อ · ค้างเกิน 14 วัน ' + d.wait.filter(x => x.days > 14).length)}
+    ${card('↻', 'สอนใหม่แล้ว', d.done.length, '#C2410C', 'ผ่านแล้ว ' + passAfter + ' · ยังไม่ผ่าน ' + d.done.filter(x => _trainingFailed(x.t)).length)}
+    ${card('🔁', 'สอนทบทวน', d.review.length, '#075985', 'สอนหัวข้อที่เคยผ่านแล้วซ้ำ')}
+  </div>
+  <div class="card">
+    <div class="rt-tabs">${tab('wait', 'รอสอนใหม่', d.wait.length)}${tab('done', 'สอนใหม่แล้ว', d.done.length)}${tab('review', 'สอนทบทวน', d.review.length)}</div>
+    ${body}
+  </div>`;
+}
+
 function renderAdminReports() {
   const scope = isBzmRole() ? 'ในโซนของคุณ' : (isExecRole() ? 'ทั้งระบบ' : 'รวมทุกสาขา');
   return `
@@ -25405,12 +25528,15 @@ function adminAddEmpGlobal() {
 <option value="Restaurant Manager">Restaurant Manager</option></select></div>
     </div>
     <div class="form-row">
+      <div><label class="form-label">ชื่อเล่น</label><input class="form-input" id="emp-nick" maxlength="30" placeholder="ไม่บังคับ · ระบบใส่ในวงเล็บต่อท้ายชื่อให้"></div>
+    </div>
+    <div class="form-row">
       <div><label class="form-label">วันเริ่มงาน <span class="req">*</span></label><input class="form-input" type="date" id="emp-start"></div>
       ${_empStatusFormHtml('active', '')}
     </div>`, () => {
     const bid = document.getElementById('emp-branch').value;
     const empCode3 = document.getElementById('emp-code').value.trim();
-    const name = document.getElementById('emp-name').value.trim();
+    const _spN = _splitNick(document.getElementById('emp-name').value); const name = _joinNick(_spN.name, document.getElementById('emp-nick').value.trim() || _spN.nick);
     const pos = document.getElementById('emp-pos').value.trim();
     const start = document.getElementById('emp-start').value;
     const st = _readEmpStatusForm(); if (!st) return;
@@ -25432,12 +25558,12 @@ function adminEditEmpGlobal(empId) {
   const e = getEmployee(empId); if(!e) return;
   const branchOpts = Object.keys(BRANCH_MASTER).map(id=>`<option value="${id}" ${id===e.branchId?'selected':''}>${id} — ${BRANCH_MASTER[id].name.replace(id+' ','')}</option>`).join('');
   showModal('แก้ไขข้อมูลพนักงาน', `
-    <div class="form-full">
-      <label class="form-label">สาขา</label>
-      <select class="form-select" id="emp-branch">${branchOpts}</select>
+    <div class="form-row">
+      <div><label class="form-label">สาขา</label><select class="form-select" id="emp-branch">${branchOpts}</select></div>
+      <div><label class="form-label">ชื่อเล่น</label><input class="form-input" id="emp-nick" maxlength="30" value="${_escH(_splitNick(e.name).nick)}" placeholder="ไม่บังคับ · ระบบใส่ในวงเล็บต่อท้ายชื่อให้"></div>
     </div>
     <div class="form-row">
-      <div><label class="form-label">ชื่อ - นามสกุล</label><input class="form-input" id="emp-name" value="${e.name}"></div>
+      <div><label class="form-label">ชื่อ - นามสกุล</label><input class="form-input" id="emp-name" value="${_escH(_splitNick(e.name).name)}"></div>
       <div><label class="form-label">ตำแหน่ง</label><select class="form-select" id="emp-pos"><option value="">-- เลือกตำแหน่ง --</option><option value="Service Basic P/T" ${e.position==="Service Basic P/T"?"selected":""}>Service Basic P/T</option>
 <option value="Service Basic" ${e.position==="Service Basic"?"selected":""}>Service Basic</option>
 <option value="Service Silver P/T" ${e.position==="Service Silver P/T"?"selected":""}>Service Silver P/T</option>
@@ -25468,7 +25594,7 @@ function adminEditEmpGlobal(empId) {
       e.branchId = newBid;
       DB.employees[newBid].push(e);
     }
-    e.name=document.getElementById('emp-name').value.trim();
+    { const _sp = _splitNick(document.getElementById('emp-name').value); e.name = _joinNick(_sp.name, document.getElementById('emp-nick').value.trim() || _sp.nick); }
     e.position=document.getElementById('emp-pos').value.trim();
     e.startDate=document.getElementById('emp-start').value;
     e.status=st.status;
@@ -25514,7 +25640,32 @@ function _empDupKeeper(list) {   // เก็บรายการที่ม�
 }
 function openEmpDupCheck(bid) {
   window._empDupBid = bid || '';
-  const groups = _empDupGroups(bid);
+  showModal('🔍 ตรวจรายชื่อซ้ำ', _empDupBodyHtml(_empDupGroups(bid)),
+    bid ? () => adminViewBranch(bid) : null, bid ? '‹ กลับไปหน้าสาขา ' + _escH(bid) : undefined, 'ปิด');
+}
+/* หลังลบ/รวม: อยู่หน้าเมนูก็วาดหน้าใหม่ · เปิดจากป็อปอัพก็เปิดป็อปอัพใหม่ */
+function _empDupRefresh() {
+  if (currentPage === 'admin-emp-dups') showPage('admin-emp-dups'); else openEmpDupCheck(window._empDupBid);
+}
+let _dupPageBid = '';
+function renderAdminEmpDups() {
+  if (!_canFixEmpDups()) return '<div class="card">เฉพาะ Admin เท่านั้น</div>';
+  const all = _empDupGroups();
+  const bids = [...new Set(all.flatMap(g => g.list.map(e => e.branchId)))].filter(Boolean).sort();
+  if (_dupPageBid && !bids.includes(_dupPageBid)) _dupPageBid = '';
+  const groups = _dupPageBid ? _empDupGroups(_dupPageBid) : all;
+  const codeN = all.filter(g => g.kind === 'code').length;
+  return `<div class="page-hero">
+    <div class="page-hero-body">
+      <div class="page-hero-title">👥 รายชื่อพนักงานซ้ำ</div>
+      <div class="page-hero-sub">รหัสซ้ำ ${codeN} กลุ่ม · ชื่อซ้ำรหัสต่าง ${all.length - codeN} กลุ่ม · ใน ${bids.length} สาขา</div>
+    </div>
+    ${bids.length ? `<select class="form-select" style="max-width:280px" onchange="_dupPageBid=this.value;showPage('admin-emp-dups')">
+      <option value="">ทุกสาขา (${all.length} กลุ่ม)</option>${bids.map(b => `<option value="${b}"${b === _dupPageBid ? ' selected' : ''}>${_empBrLabel(b)} (${_empDupGroups(b).length})</option>`).join('')}</select>` : ''}
+  </div>
+  <div class="card">${_empDupBodyHtml(groups)}</div>`;
+}
+function _empDupBodyHtml(groups) {
   const row = (g, gi, e, keep) => {
     const L = _empLinks(e.id);
     const made = e.createdAt && !isNaN(new Date(e.createdAt)) ? 'เพิ่มเมื่อ ' + fmtDate(e.createdAt) : '';
@@ -25541,13 +25692,12 @@ function openEmpDupCheck(bid) {
   };
   const codeN = groups.filter(g => g.kind === 'code').length;
   window._empDupG = groups;
-  showModal('🔍 ตรวจรายชื่อซ้ำ', groups.length ? `
+  return groups.length ? `
     <div style="font-size:12.5px;color:var(--text2);line-height:1.6;margin-bottom:12px;padding:10px 12px;background:var(--accent-light);border-radius:8px">
       พบรหัสซ้ำ <b>${codeN}</b> กลุ่ม · ชื่อซ้ำรหัสต่าง <b>${groups.length - codeN}</b> กลุ่ม<br>
       กด <b>ลบ</b> ที่รายการที่ไม่ต้องการได้เลย หรือเลือกรายการที่จะเก็บแล้วกด <b>รวม</b>: ประวัติการสอน ผลสอบ หลักสูตร และแผนการสอนของรายการอื่นจะย้ายมาที่รายการที่เก็บก่อนลบ (ระบบเลือกรายการที่มีประวัติมากสุดไว้ให้)
     </div>
-    ${groups.map(card).join('')}` : '<div style="padding:28px;text-align:center;color:var(--text3)">✓ ไม่พบรายชื่อซ้ำ</div>',
-    bid ? () => adminViewBranch(bid) : null, bid ? '‹ กลับไปหน้าสาขา ' + _escH(bid) : undefined, 'ปิด');
+    ${groups.map(card).join('')}` : '<div style="padding:28px;text-align:center;color:var(--text3)">✓ ไม่พบรายชื่อซ้ำ</div>';
 }
 function _empDupMergeAsk(gi) {
   const g = (window._empDupG || [])[gi]; if (!g) return;
@@ -25555,7 +25705,7 @@ function _empDupMergeAsk(gi) {
   const keep = g.list.find(e => e.id === (sel && sel.value)); if (!keep) return;
   const drop = g.list.filter(e => e.id !== keep.id);
   showConfirm(`เก็บ <b>${_escH(keep.name)}</b> (${_escH(keep.empCode || '—')} · สาขา ${_escH(keep.branchId)})<br>ย้ายประวัติแล้วลบอีก ${drop.length} รายการ:${_empDupListHtml(drop)}`,
-    () => { const n = _empMerge(keep.id, drop.map(e => e.id)); notify('รวมรายชื่อแล้ว · ย้ายประวัติ ' + n + ' รายการ'); openEmpDupCheck(window._empDupBid); },
+    () => { const n = _empMerge(keep.id, drop.map(e => e.id)); notify('รวมรายชื่อแล้ว · ย้ายประวัติ ' + n + ' รายการ'); _empDupRefresh(); },
     { title: 'รวมรายชื่อซ้ำ', icon: '🔗', danger: false, confirmText: 'รวมรายชื่อ' });
 }
 /* ลบรายการซ้ำทีละรายการ · ถ้ามีประวัติผูกอยู่ เตือนก่อนว่าประวัตินั้นจะหาคนไม่เจอ (แนะนำใช้ รวม) */
@@ -25567,7 +25717,7 @@ function _empDupDelAsk(id) {
     if (DB.employees[e.branchId]) DB.employees[e.branchId] = DB.employees[e.branchId].filter(x => x.id !== id);
     gsDel('employees', id);
     notify('ลบรายชื่อซ้ำแล้ว');
-    openEmpDupCheck(window._empDupBid);
+    _empDupRefresh();
   }, { title: 'ลบรายชื่อซ้ำ', icon: '🗑', confirmText: 'ลบรายการนี้' });
 }
 function _empMerge(keepId, dropIds) {
