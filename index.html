@@ -18159,43 +18159,66 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
   const brActive = bids.filter(b => st[b].trM).length;
   const today = new Date().toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
 
-  /* ---- งานที่ต้องจัดการ ---- */
+  /* ---- ต้องจัดการ: การ์ดพร้อมแถบความคืบหน้า (แถบ = สัดส่วนจริงของงานนั้น) ---- */
   const late14 = rt.wait.filter(x => x.days > 14).length;
   const rosterLeft = _branchUpdatesReady ? bids.filter(b => !st[b].roster).length : null;
   const planLeft = _coachingReady ? bids.filter(b => !st[b].plan).length : null;
-  const dl = (() => { const n = _bkkParts().d; return n > BU_DEADLINE_DAY ? 'เลยกำหนดวันที่ ' + BU_DEADLINE_DAY + ' แล้ว' : 'กำหนดวันที่ ' + BU_DEADLINE_DAY + ' · เหลือ ' + (BU_DEADLINE_DAY - n) + ' วัน'; })();
-  const pastDl = _bkkParts().d > BU_DEADLINE_DAY;
+  const dLeft = BU_DEADLINE_DAY - _bkkParts().d, pastDl = dLeft < 0;
+  const dlS = pastDl ? 'เลยกำหนดวันที่ ' + BU_DEADLINE_DAY : dLeft === 0 ? 'ครบกำหนดวันนี้' : 'เหลือ ' + dLeft + ' วัน';
+  const caseNew = w.casesNew.length;
   const acts = [
-    isAdminRole() ? { n: w.xfers.length, hot: true, l: 'คำขอย้ายสาขา', s: 'รออนุมัติ', go: "showPage('admin-transfers')" } : null,
-    { n: w.pending.length, l: 'รอประเมินผล', s: w.dueSoon.length ? 'ใกล้หมดเวลา ' + w.dueSoon.length : 'ยังอยู่ในเวลา', hot: w.dueSoon.length > 0, go: "_adminTrainFilter='pending';showPage('admin-trainings')" },
-    { n: w.expired.length, l: 'หมดเวลาประเมิน', s: 'เดือนนี้และเดือนก่อน', go: "_adminTrainFilter='expired';showPage('admin-trainings')" },
-    { n: rt.wait.length, l: 'รอสอนใหม่', s: late14 ? 'ค้างเกิน 14 วัน ' + late14 + ' รายการ' : 'ประเมิน/สอบไม่ผ่าน', hot: late14 > 0, go: "showPage('admin-reteach')" },
-    rosterLeft == null ? null : { n: rosterLeft, l: 'ยังไม่อัพเดทรายชื่อ', s: dl, hot: pastDl, unit: 'สาขา', go: isAdminRole() ? "showPage('admin-branch-updates')" : "showPage('exec-alerts')" },
-    planLeft == null ? null : { n: planLeft, l: 'ยังไม่ทำแผนการสอน', s: dl, hot: pastDl, unit: 'สาขา', go: "showPage('admin-plan-overview')" },
-    dupN == null ? null : { n: dupN, l: 'รายชื่อพนักงานซ้ำ', s: 'กลุ่มที่ต้องลบหรือรวม', go: "showPage('admin-emp-dups')" },
-    { n: w.cases.length, l: 'เคสจากสาขา', s: w.casesNew.length ? 'ยังไม่ตอบ ' + w.casesNew.length : 'ตอบครบแล้ว', hot: w.casesNew.length > 0, go: "showPage('admin-cases')" },
+    { n: rt.wait.length, l: 'รอสอนใหม่', ic: 'redo', tone: 'acc', hot: late14 > 0, tot: rt.wait.length, bar: [[late14, 'var(--accent)'], [rt.wait.length - late14, '#FFC49E']],
+      sl: late14 ? 'ค้างเกิน 14 วัน' : 'ยังไม่เกิน 14 วัน', sr: late14 + '/' + rt.wait.length, go: "showPage('admin-reteach')" },
+    { n: w.pending.length, l: 'รอประเมินผล', ic: 'clock', tone: 'yel', hot: w.dueSoon.length > 0, tot: w.pending.length, bar: [[w.dueSoon.length, 'var(--red)'], [w.pending.length - w.dueSoon.length, 'var(--yellow)']],
+      sl: 'ยังอยู่ในเวลา', sr: 'ใกล้หมด ' + w.dueSoon.length, go: "_adminTrainFilter='pending';showPage('admin-trainings')" },
+    { n: w.expired.length, l: 'หมดเวลาประเมิน', ic: 'alert', tone: 'red', tot: w.expired.length, bar: [[w.expired.length, 'var(--red)']],
+      sl: 'เดือนนี้และเดือนก่อน', sr: '', go: "_adminTrainFilter='expired';showPage('admin-trainings')" },
+    rosterLeft == null ? null : { n: rosterLeft, unit: 'สาขา', l: 'ยังไม่อัพเดทรายชื่อ', ic: 'users', tone: 'blu', hot: pastDl, tot: bids.length, bar: [[bids.length - rosterLeft, 'var(--blue)']],
+      sl: 'อัพเดทแล้ว ' + (bids.length - rosterLeft), sr: dlS, go: isAdminRole() ? "showPage('admin-branch-updates')" : "showPage('exec-alerts')" },
+    planLeft == null ? null : { n: planLeft, unit: 'สาขา', l: 'ยังไม่ทำแผนการสอน', ic: 'cal', tone: 'pur', hot: pastDl, tot: bids.length, bar: [[bids.length - planLeft, 'var(--purple)']],
+      sl: 'ทำแล้ว ' + (bids.length - planLeft), sr: dlS, go: "showPage('admin-plan-overview')" },
+    dupN == null ? null : { n: dupN, l: 'รายชื่อพนักงานซ้ำ', ic: 'copy', tone: 'mut', tot: 1, bar: [], sl: 'รอรวม/ลบ', sr: dupN + ' กลุ่ม', go: "showPage('admin-emp-dups')" },
+    isAdminRole() ? { n: w.xfers.length, l: 'คำขอย้ายสาขา', ic: 'swap', tone: 'acc', hot: true, tot: w.xfers.length, bar: [[w.xfers.length, 'var(--accent)']], sl: 'รออนุมัติ', sr: '', go: "showPage('admin-transfers')" } : null,
+    { n: w.cases.length, l: 'เคสจากสาขา', ic: 'chat', tone: 'blu', hot: caseNew > 0, tot: w.cases.length, bar: [[caseNew, 'var(--accent)'], [w.cases.length - caseNew, 'var(--blue)']],
+      sl: 'ยังไม่ตอบ ' + caseNew, sr: '', go: "showPage('admin-cases')" },
   ].filter(Boolean);
+  const TONE = { acc: ['var(--accent-light)', 'var(--accent)'], yel: ['var(--yellow-light)', 'var(--yellow)'], red: ['var(--red-light)', 'var(--red)'],
+    blu: ['var(--blue-light)', 'var(--blue)'], pur: ['var(--purple-light)', 'var(--purple)'], mut: ['var(--surface2)', 'var(--text2)'] };
+  const ICO = { redo: '<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    alert: '<path d="M12 3.5l9 16.5H3z"/><path d="M12 10v4M12 17.3v.01"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6 6 0 0 1 3.5 5.5"/>',
+    cal: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+    swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>', chat: '<path d="M4 5h16v11H9l-5 4z"/>' };
   const open = acts.filter(a => a.n), clear = acts.filter(a => !a.n);
   const actHtml = `<section class="ad2-sec">
-    <div class="ad2-h">ต้องจัดการ <span>${open.length ? 'กดเพื่อไปที่หน้านั้น' : 'ไม่มีงานค้าง'}</span></div>
-    ${open.length ? `<div class="ad2-box"><div class="ad2-acts">${open.map(a => `<button type="button" class="ad2-act${a.hot ? ' hot' : ''}" onclick="${a.go}">
-        <b>${a.n.toLocaleString('en-US')}${a.unit ? `<small>${a.unit}</small>` : ''}</b><span class="ad2-al">${a.l}</span><span class="ad2-as">${_escH(a.s)}</span><i>›</i></button>`).join('')}</div></div>` : ''}
-    ${clear.length ? `<div class="ad2-clear">✓ เคลียร์แล้ว: ${clear.map(a => a.l).join(' · ')}</div>` : ''}
+    ${open.length ? `<div class="ad2-acs6">${open.map(a => { const t = TONE[a.tone]; return `<button type="button" class="ad2-ac${a.hot ? ' hot' : ''}" onclick="${a.go}">
+        <span class="ad2-ach"><span class="ad2-aci" style="background:${t[0]};color:${t[1]}"><svg viewBox="0 0 24 24">${ICO[a.ic]}</svg></span><b>${a.n.toLocaleString('en-US')}${a.unit ? `<small>${a.unit}</small>` : ''}</b></span>
+        <span class="ad2-acl">${a.l}</span>
+        <span class="ad2-acm">${a.bar.filter(x => x[0] > 0).map(x => `<i style="width:${Math.min(100, x[0] / (a.tot || 1) * 100)}%;background:${x[1]}"></i>`).join('')}</span>
+        <span class="ad2-acs"><span>${_escH(a.sl)}</span><span>${_escH(a.sr)}</span></span></button>`; }).join('')}</div>` : '<div class="ad2-clear">✓ ไม่มีงานค้าง</div>'}
+    ${open.length && clear.length ? `<div class="ad2-clear">✓ เคลียร์แล้ว: ${clear.map(a => a.l).join(' · ')}</div>` : ''}
   </section>`;
 
-  /* ---- เดือนนี้ ---- */
+  /* ---- แถบส้มด้านบน: ตัวเลขเดือนนี้ + กราฟการสอนรายวัน 30 วัน (นับจากบันทึกจริงของสาขาที่เห็นได้) ---- */
   const delta = trPrev ? Math.round((trM - trPrev) / trPrev * 100) : null;
-  const kpi = (l, v, sub, tone) => `<div class="ad2-k"><div class="ad2-kl">${l}</div><div class="ad2-kv"${tone ? ` style="color:${tone}"` : ''}>${v}</div><div class="ad2-ks">${sub}</div></div>`;
-  const kpiHtml = `<section class="ad2-sec">
-    <div class="ad2-h">${mLabel} <span>ถึงวันนี้ · เทียบช่วงเดียวกันของเดือนก่อน</span></div>
-    <div class="ad2-box"><div class="ad2-kpis">
-      ${kpi('บันทึกการสอน', trM.toLocaleString('en-US'), delta == null ? 'เดือนก่อน 0' : `<b style="color:${delta >= 0 ? 'var(--green)' : 'var(--red)'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}%</b> จาก ${trPrev}`)}
-      ${kpi('ผู้เรียน', ppl.size.toLocaleString('en-US') + '<small> คน</small>', activeEmps.length ? Math.round(ppl.size / activeEmps.length * 100) + '% ของพนักงาน' : '—')}
-      ${kpi('สาขาที่มีการสอน', brActive + '<small>/' + bids.length + '</small>', bids.length - brActive ? 'ยังไม่มีการสอน ' + (bids.length - brActive) + ' สาขา' : 'ครบทุกสาขา')}
-      ${kpi('ผ่านประเมิน', evM ? Math.round(passM / evM * 100) + '%' : '—', 'ประเมินเดือนนี้ ' + evM + ' รายการ', evM && passM / evM < 0.8 ? 'var(--red)' : '')}
-      ${kpi('พนักงาน', activeEmps.length.toLocaleString('en-US') + '<small> คน</small>', 'บริการ ' + grpN('พนักงานบริการ') + ' · ครัว ' + grpN('พนักงานครัว') + ' · ผจก. ' + grpN('ทีมผู้จัดการสาขา'))}
-    </div></div>
-  </section>`;
+  const accD = new Set(bids), dKey = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+  const dayN = {}; (DB.trainings || []).forEach(t => { if (t.date && accD.has(t.branchId)) { const k = dKey(t.date); dayN[k] = (dayN[k] || 0) + 1; } });
+  const days = Array.from({ length: 30 }, (_, i) => { const d = new Date(Date.now() - (29 - i) * 864e5); return { d, n: dayN[dKey(d)] || 0 }; });
+  const dMax = Math.max(1, ...days.map(x => x.n)), cy = n => (112 - n / dMax * 100).toFixed(1), cx = i => (i * 600 / 29).toFixed(1);
+  const cLine = days.map((x, i) => (i ? 'L' : 'M') + cx(i) + ' ' + cy(x.n)).join(' ');
+  const dLab = d => d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
+  const passPct = evM ? Math.round(passM / evM * 100) : null;
+  const heroHtml = `<div class="ad2-hero">
+    <div class="ad2-ht"><div><div class="ad2-h1">${heroTitle}</div><div class="ad2-hs">${_escH(today)} · ${bids.length} สาขา${isBzmRole() ? ' ในโซนของคุณ' : ''} · พนักงาน ${activeEmps.length.toLocaleString('en-US')} คน</div></div>
+      <select class="ad2-hsel" aria-label="เลือกสาขา" onchange="setViewBranch(this.value);showPage('admin-dashboard');">${branchOpts}</select></div>
+    <div class="ad2-hg">
+      <div><div class="ad2-hl">บันทึกการสอน ${_escH(mLabel)}</div><div class="ad2-big">${trM.toLocaleString('en-US')}</div>
+        <span class="ad2-dl">${delta == null ? 'ช่วงเดียวกันเดือนก่อน 0' : `${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}% จากช่วงเดียวกันเดือนก่อน (${trPrev})`}</span>
+        <div class="ad2-mini"><div><b>${ppl.size.toLocaleString('en-US')}</b><span>ผู้เรียน</span></div><div><b>${brActive}/${bids.length}</b><span>สาขาที่สอน</span></div><div><b>${passPct == null ? '—' : passPct + '%'}</b><span>ผ่านประเมิน</span></div></div></div>
+      <div><div class="ad2-hl">การสอนรายวัน 30 วันล่าสุด</div>
+        <div class="ad2-chart"><svg viewBox="0 0 600 114" preserveAspectRatio="none" aria-hidden="true"><path d="${cLine} L600 114 L0 114 Z" fill="rgba(255,255,255,.25)"/><path d="${cLine}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+          <i class="ad2-dot" style="top:calc(${(cy(days[29].n) / 114 * 100).toFixed(1)}% - 5px)"></i></div>
+        <div class="ad2-cx"><span>${_escH(dLab(days[0].d))}</span><span>${_escH(dLab(days[15].d))}</span><span>วันนี้ ${days[29].n} ครั้ง</span></div></div>
+    </div></div>`;
 
   /* ---- แท็บ: โซน ---- */
   const zones = {};
@@ -18292,6 +18315,31 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
     .ad2-panel[data-k="cal"] .ad2-grid{max-width:820px}
     .ad2-brwrap:not(.all) .ad2-more{display:none}.ad2-morebtn{margin-top:10px}
     .ad2{max-width:1480px;margin:0 auto}
+    .ad2-hero{position:relative;overflow:hidden;border-radius:20px;padding:24px 28px 22px;margin-bottom:14px;color:#fff;background:linear-gradient(120deg,#FF6B1A 0%,#FF8A3D 55%,#FFA05A 100%)}
+    .ad2-hero:after{content:"";position:absolute;right:-120px;top:-160px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),rgba(255,255,255,0) 65%);pointer-events:none}
+    .ad2-hero > *{position:relative;z-index:1}
+    .ad2-ht{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+    .ad2-h1{font-size:28px;font-weight:800;line-height:1.15}.ad2-hs{font-size:13.5px;color:rgba(255,255,255,.88);margin-top:3px}
+    .ad2-hsel{max-width:280px;min-height:44px;font-family:inherit;font-size:14px;font-weight:600;color:#fff;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.42);border-radius:12px;padding:8px 12px;cursor:pointer}
+    .ad2-hsel option{color:#000;background:#fff}.ad2-hsel:focus-visible{outline:2px solid #fff;outline-offset:2px}
+    .ad2-hg{display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px;align-items:end;margin-top:14px}
+    .ad2-hl{font-size:13.5px;font-weight:700;margin-bottom:2px}
+    .ad2-big{font-size:76px;font-weight:800;line-height:.95;letter-spacing:-.03em}
+    .ad2-dl{display:inline-block;margin-top:8px;background:rgba(0,0,0,.18);border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:700}
+    .ad2-mini{display:flex;gap:24px;margin-top:14px}.ad2-mini b{display:block;font-size:22px;font-weight:800;line-height:1.1}.ad2-mini span{font-size:12px;color:rgba(255,255,255,.88)}
+    .ad2-chart{position:relative;height:128px;margin-top:6px}.ad2-chart svg{display:block;width:100%;height:100%}
+    .ad2-dot{position:absolute;right:-5px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.3)}
+    .ad2-cx{display:flex;justify-content:space-between;font-size:11.5px;color:rgba(255,255,255,.88);margin-top:5px}
+    .ad2-acs6{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
+    .ad2-ac{font-family:inherit;text-align:left;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;cursor:pointer;min-height:44px;touch-action:manipulation;transition:border-color .12s,box-shadow .12s,transform .08s}
+    .ad2-ac:hover{border-color:var(--border2);box-shadow:var(--shadow)}.ad2-ac:active{transform:scale(.98)}.ad2-ac:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .ad2-ach{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .ad2-aci{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex-shrink:0}.ad2-aci svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .ad2-ach b{font-size:26px;font-weight:800;line-height:1}.ad2-ach b small{font-size:12px;font-weight:600;color:var(--text3);margin-left:3px}
+    .ad2-acl{font-size:13.5px;font-weight:800}
+    .ad2-acm{display:flex;height:7px;border-radius:99px;background:var(--surface3);overflow:hidden}.ad2-acm i{display:block;height:100%}
+    .ad2-acs{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--text3)}.ad2-acs span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ad2-ac.hot{border-color:#FFC49E;background:linear-gradient(180deg,#FFF6EF,var(--surface))}.ad2-ac.hot .ad2-ach b{color:var(--accent)}
     .ad2-pad{padding:6px 18px 14px;margin:0}
     .ad2-panel .ad2-grid > .card,.ad2-panel .ad2-grid > .adm-card{margin:0}
     .ad2-list{padding:0;margin:0;overflow:hidden}
@@ -18309,21 +18357,16 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
     .ad2-chip{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap;line-height:17px}
     .ad2-chip.ok{background:var(--green-light);color:var(--green)}.ad2-chip.bad{background:var(--red-light);color:var(--red)}.ad2-chip.wait{background:var(--yellow-light);color:var(--yellow)}
     .ad2-list li.ad2-empty{display:block;text-align:center;color:var(--text3);cursor:default}
-    @media(max-width:1100px){.ad2-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:1100px){.ad2-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.ad2-hg{grid-template-columns:240px minmax(0,1fr)}}
+    @media(max-width:760px){.ad2-hero{padding:18px 16px;border-radius:16px}.ad2-h1{font-size:23px}.ad2-hsel{max-width:none;width:100%}.ad2-hg{grid-template-columns:1fr;gap:14px}.ad2-big{font-size:58px}.ad2-chart{height:86px}}
+    @media(max-width:640px){.ad2-acs6{grid-template-columns:1fr 1fr;gap:8px}.ad2-ac{padding:12px}.ad2-ach b{font-size:22px}.ad2-acl{font-size:13px}.ad2-acs{flex-direction:column;gap:0}}
     @media(max-width:640px){.ad2-acts{grid-template-columns:1fr 1fr}.ad2-act{padding:12px 26px 12px 14px}.ad2-act b{font-size:22px}.ad2-kpis{grid-template-columns:1fr 1fr}.ad2-k{padding:12px 14px}.ad2-kv{font-size:23px}.ad2-k:last-child{grid-column:1/-1}
       .ad2-list li{grid-template-columns:36px minmax(0,1fr);padding:10px 14px}.ad2-rt{grid-column:2;flex-direction:row;align-items:center;max-width:none;gap:8px}}
   </style>
   <div class="ad2">
-  <div class="page-hero">
-    <div class="page-hero-body">
-      <div class="page-hero-title">${heroTitle}</div>
-      <div class="page-hero-sub">${_escH(today)} · ${bids.length} สาขา${isBzmRole() ? ' ในโซนของคุณ' : ''} · พนักงาน ${activeEmps.length.toLocaleString('en-US')} คน</div>
-    </div>
-    <select class="form-select" style="max-width:280px" onchange="setViewBranch(this.value);showPage('admin-dashboard');">${branchOpts}</select>
-  </div>
+  ${heroHtml}
   ${_empToFix && _empToFix.length ? `<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px">⚠ พบพนักงาน <strong>${_empToFix.length} คน</strong> ที่ไม่มี ID ใน Sheets — ระบบกำหนด ID ให้อัตโนมัติแล้ว กรุณาเปิด Google Sheets → sheet <strong>employees</strong> แล้วลบแถวที่คอลัมน์ <code>id</code> ว่างออก (แถวเก่า) จากนั้นกด Sync</div>` : ''}
   ${actHtml}
-  ${kpiHtml}
   <section class="ad2-card">
     <div class="ad2-tabs" role="tablist">${tabs.map(t => `<button type="button" role="tab" data-k="${t[0]}" class="${t[0] === _admDashTab ? 'on' : ''}" onclick="_admSetTab('${t[0]}')">${t[1]}</button>`).join('')}</div>
     ${panel('zone', `<div class="card ad2-pad">${zoneHtml}</div>`)}
