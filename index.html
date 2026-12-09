@@ -8764,6 +8764,12 @@ function genId(prefix) {
   const rnd = Math.floor(Math.random() * 1296).toString(36).padStart(3,'0');
   return prefix + Date.now().toString(36) + _idCounter.toString(36).padStart(3,'0') + rnd;
 }
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (!el || el.type !== 'date' || !el.value) return;
+  const f = _fixBE(el.value);
+  if (f !== el.value) { el.value = f; notify('ปีที่กรอกเป็น พ.ศ. ระบบแปลงเป็น ค.ศ. ให้แล้ว (' + fmtDate(f) + ')'); }
+}, true);
 function notify(msg, type='success') {
   const n = document.getElementById('notif'); n.textContent = (type==='success'?'✓ ':'✗ ') + msg;
   n.className = 'notif ' + type + ' show'; setTimeout(() => n.classList.remove('show'), 3000);
@@ -19668,7 +19674,9 @@ const _TH_MONTHS = ['มกราคม','กุมภาพันธ์','ม�
 const _ymNow = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 const _ymShift = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 const _ymLabel = ym => { const [y, m] = ym.split('-').map(Number); return _TH_MONTHS[m - 1] + ' ' + (y + 543); };
-const _ymOf = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+/* ปี >= 2400 = มีคนกรอกเป็น พ.ศ. ลงช่องวันที่ (เช่น 2569-12-03) → นับเป็น ค.ศ. ไม่งั้นแผนจะถูกย้ายไปเดือน "2569-12" ที่ไม่มีหน้าไหนเปิดดู */
+const _fixBE = v => { const m = /^(\d{4})(-\d{2}-\d{2}.*)$/.exec(String(v == null ? '' : v)); return m && +m[1] >= 2400 ? (+m[1] - 543) + m[2] : v; };
+const _ymOf = iso => { const d = new Date(_fixBE(iso)); return isNaN(d) ? '' : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 const _planId = (bid, ym) => bid + '_' + ym;
 const _planGroup = moduleId => (MODULES[moduleId] && MODULES[moduleId].group === 'Cook') ? 'kitchen' : 'service';
 const _escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20353,8 +20361,8 @@ function openPlanItem(grp, itemId, restricted) {
     const moduleId = document.getElementById('cp-module').value;
     const subtopics = [...document.querySelectorAll('.cp-sub:checked')].map(c => c.value);
     const empIds = cpSelectedEmpIds();
-    const planDate = document.getElementById('cp-date').value || '';
-    const evalDate = document.getElementById('cp-eval-date').value || '';
+    const planDate = _fixBE(document.getElementById('cp-date').value || '');
+    const evalDate = _fixBE(document.getElementById('cp-eval-date').value || '');
     const trainerName = (document.getElementById('tr-trainer').value || '').trim();
     const details = ((document.getElementById('cp-details') || {}).value || '').trim();
     const who = _cpBatchMode ? _cpBatchCreator : (document.getElementById('cp-creator').value || '').trim();
