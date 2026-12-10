@@ -13695,8 +13695,10 @@ function courseTodo(name) {
 let MEETING_COVER = [];   // รายการประชุม = ชื่อที่มีใบรายชื่อ (ลบแล้วหายจากรายการ)
 let _mcRows = {};
 let _mcWarned = false;   // { ชื่อประชุม: { รหัสสาขา: {status, note} } }
+let _mcLastAt = 0;
 async function _mcLoad() {
   const sb = _initSb(); if (!sb) return;
+  _mcLastAt = Date.now();
   await SB_AUTH;   // รอ sign-in ก่อนอ่าน ไม่งั้นอ่านตอนยังไม่ล็อกอินจะได้ 0 ประชุม
   const [rs, rg] = await Promise.all([sb.from('meeting_rosters').select('id,meeting,branch_code,info,people,created_at'), sb.from('meeting_register').select('name,all_branches')]);
   if (rs.error || rg.error) { console.warn('[meeting]', (rs.error || rg.error).message); return; }
@@ -14009,7 +14011,19 @@ document.addEventListener('click', e => {
   _mcSet(b.dataset.m, b.dataset.b, b.dataset.mc === 'clear' ? null : b.dataset.mc);
 });
 _mcLoad().catch(() => {});   // โหลดตอนเปิดหน้า (เดิมรอรอบ 30 วินาทีแรก)
-setInterval(() => { _mcLoad().catch(() => {}); }, 30000);
+/* โหลดซ้ำเบื้องหลัง: เดิมโหลดทุก 30 วินาทีตลอดเวลา (แม้ไม่ได้เปิดหน้าประชุม/สลับแท็บไปแล้ว) = Egress ส่วนใหญ่ของโปรเจกต์
+   ตอนนี้โหลดเฉพาะตอนแท็บเปิดดูอยู่ และมีหน้าที่แสดงข้อมูลประชุมอยู่บนจอ · ทุก 3 นาที
+   เพิ่งเปิดหน้านั้น หรือกลับมาที่แท็บ → โหลดทันที (ภายใน 30 วินาที) ข้อมูลจึงไม่ค้างตอนเข้าหน้า */
+const _mcOnScreen = () => ['mc-cover', 'mt-register', 'mt-allbranch', 'tw-list'].some(id => document.getElementById(id));
+let _mcWasOn = false;
+function _mcTick() {
+  if (document.hidden) { _mcWasOn = false; return; }
+  const on = _mcOnScreen();
+  if (on && (!_mcWasOn || Date.now() - _mcLastAt > 180000)) _mcLoad().catch(() => {});
+  _mcWasOn = on;
+}
+setInterval(_mcTick, 30000);
+document.addEventListener('visibilitychange', _mcTick);
 
 /* วาดการ์ดใหม่อย่างเดียว ไม่ต้องวาดทั้งหน้า — ใช้ตอนใบรายชื่อโหลดเสร็จและตอนกดยกเว้น */
 function _abPaint() {
