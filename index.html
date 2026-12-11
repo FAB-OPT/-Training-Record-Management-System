@@ -3187,6 +3187,49 @@
 .ts-one-p b{display:block;font-size:13.5px;color:var(--text)}
 .ts-one-p small{display:block;font-size:11.5px;color:var(--text3)}
 .ts-one-ft{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--border)}
+
+/* ระบบช่วยแก้ไข ในเคสแก้ไขข้อมูลพนักงาน */
+.cfx{border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--surface)}
+.cfx-h{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}
+.cfx-h b{font-size:13.5px;font-weight:800;color:var(--text)}
+.cfx-h span{font-size:11.5px;color:var(--text3);line-height:1.45}
+.cfx-c{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--surface2)}
+.cfx-who{display:flex;align-items:flex-start;gap:10px;margin-bottom:6px}
+.cfx-who b{font-size:13.5px}
+.cfx-sub{font-size:11.5px;color:var(--text3);margin-top:2px;line-height:1.45}
+.cfx-pick input{width:18px;height:18px;margin-top:2px;accent-color:var(--accent)}
+.cfx-x{border:0;background:none;color:var(--text3);font-size:11.5px;font-weight:700;cursor:pointer;padding:4px 6px;border-radius:6px;flex-shrink:0}
+.cfx-x:hover{background:var(--surface);color:var(--text)}
+.cfx-r{display:grid;grid-template-columns:86px minmax(0,1fr) 16px minmax(0,1.25fr);gap:8px;align-items:center;padding:6px 6px;border-radius:8px}
+.cfx-r.on{background:#FFF4EC;box-shadow:inset 3px 0 0 var(--accent)}
+.cfx-l{font-size:11.5px;font-weight:700;color:var(--text2)}
+.cfx-now{font-size:12.5px;color:var(--text2);min-width:0;display:flex;flex-direction:column;gap:2px}
+.cfx-now small{font-size:10.5px;color:var(--text3)}
+.cfx-ar{color:var(--text3);font-size:12px;text-align:center}
+.cfx-r.on .cfx-ar{color:var(--accent);font-weight:800}
+.cfx-to{display:flex;flex-direction:column;gap:4px;min-width:0}
+.cfx-to .form-input,.cfx-to .form-select{padding:6px 9px;font-size:13px;min-height:36px}
+.cfx-hint{font-size:10.5px;color:var(--text3);line-height:1.4}
+.cfx-none{font-size:12.5px;color:var(--text2);background:var(--surface2);border-radius:8px;padding:10px 12px}
+.cfx-dup{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text2);background:#FFF8E6;border-radius:8px;padding:8px 10px;margin-bottom:8px}
+.cfx-dup span{flex:1;line-height:1.45}
+.cfx-add{margin-top:4px}
+.cfx-add .form-input{font-size:13px;min-height:38px}
+.cfx-res{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:8px;margin-top:6px;overflow:hidden}
+.cfx-res button{border:0;border-top:1px solid var(--border);background:var(--surface);text-align:left;padding:8px 10px;cursor:pointer;display:flex;flex-direction:column;gap:1px;font-family:inherit}
+.cfx-res button:first-child{border-top:0}
+.cfx-res button:hover{background:var(--surface2)}
+.cfx-res b{font-size:13px}.cfx-res span{font-size:11.5px;color:var(--text3)}
+.cfx-go{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);flex-wrap:wrap}
+.cfx-go label{flex:1;min-width:200px;font-size:12px;color:var(--text2);display:flex;gap:6px;align-items:center}
+.cfx-go .btn{min-height:40px;font-weight:800}
+.cfx-go .btn:disabled{opacity:.5;cursor:default}
+@media (max-width:560px){
+  .cfx-r{grid-template-columns:1fr;gap:3px;padding:6px 4px}
+  .cfx-ar{display:none}
+  .cfx-l{margin-top:4px}
+  .cfx-go .btn{width:100%}
+}
 </style>
 <style>
 /* ═══════════ หน้า Admin แบบใหม่ · "ใบสั่งอาหาร" ═══════════
@@ -24718,12 +24761,15 @@ function openCaseDetail(caseId) {
     </div>
     <!-- status switcher (admin only) -->
     ${statusSwitcher}
+    <!-- เคสแก้ข้อมูลพนักงาน: ระบบเสนอการแก้ไข แอดมินกดดำเนินการเอง -->
+    ${_cfxPanel(c)}
     <!-- thread -->
     <div style="max-height:340px;overflow-y:auto;padding-right:4px;margin-bottom:8px">${messagesHtml}</div>
     ${replyArea}
   `, null, null, 'ปิด');
   const m = document.querySelector('#modal-overlay .modal');
-  if (m) m.style.maxWidth = '560px';
+  if (m) m.style.maxWidth = document.getElementById('cfx') ? '680px' : '560px';
+  _cfxCount();
 }
 
 function replyToCase(caseId) {
@@ -24779,6 +24825,180 @@ function deleteCase(caseId) {
       refreshCaseBadge();
     }, 120);
   }, { title:'ลบเคส', icon:'🗑', confirmText:'ลบเคส' });
+}
+
+/* ==================== เคสแก้ไขข้อมูลพนักงาน: ระบบช่วยแก้ไข ====================
+   อ่านข้อความของสาขาในเคส หาพนักงานที่พูดถึง (ชื่อ-นามสกุล หรือรหัส 6 หลัก)
+   แล้วเสนอสิ่งที่ต้องแก้: เปิดใช้งาน · รหัสใหม่ · วันเริ่มงาน · ย้ายเข้าสาขาที่แจ้ง
+   ไม่แก้อะไรเองเด็ดขาด แอดมินตรวจ/แก้ค่าที่เสนอได้ทุกช่อง แล้วต้องกด "ดำเนินการ" และยืนยันอีกครั้ง
+   เคสจริงที่ผ่านมามี 5 แบบ: กลับมาทำงาน (รหัสใหม่) · แก้รหัสผิด · เปิดใช้งานคนที่ปิดไป · ย้ายมาสาขานี้ · รายชื่อซ้ำ */
+function _cfxCan() {
+  return currentUser?.type === 'admin' && !isBzmRole() && !isExecRole() && canEditPage('admin-cases');
+}
+const _cfxStrip = s => String(s || '').replace(/(นางสาว|น\.ส\.|นาง|นาย|ด\.ช\.|ด\.ญ\.|คุณ|น้อง)\s*/g, '').replace(/\s+/g, ' ').trim();
+function _cfxText(c) {
+  return [c.subject, c.description].concat((c.messages || []).filter(m => m && m.role === 'branch').map(m => m.content)).filter(Boolean).join('\n');
+}
+function _cfxAllEmps() { return Object.values(DB.employees || {}).flat().filter(Boolean); }
+/* อ่านข้อความ → [{id, why[], prop{status, code, start, branch}}] */
+function _cfxDetect(c) {
+  const txt = _cfxText(c), flat = _cfxStrip(txt).replace(/\s+/g, '');
+  const codes = [...new Set(txt.match(/(?<!\d)\d{6}(?!\d)/g) || [])];
+  const fromTo = txt.match(/จาก\s*(\d{6})\s*(?:เป็น|=>|->|→)\s*(\d{6})/);
+  const newCode = txt.match(/รหัส(?:พนักงาน)?\s*ใหม่\s*(?:คือ|เป็น|:)?\s*(\d{6})/);
+  const reAct = /กลับ(?:เข้า)?มา|กลับเข้าทำงาน|เปิด(?:การ)?ใช้|รับกลับ/.test(txt);
+  const reMove = /ย้าย|โอน/.test(txt);
+  const reRehire = /ลาออก/.test(txt) && /กลับ/.test(txt);
+  const hits = [];
+  _cfxAllEmps().forEach(e => {
+    const nm = _cfxStrip(_splitNick(e.name).name).replace(/\s+/g, '');
+    const code = String(e.empCode || '').trim();
+    const byName = nm.length >= 4 && flat.includes(nm);
+    const byCode = !!code && codes.includes(code) && !(newCode && newCode[1] === code) && !(fromTo && fromTo[2] === code);
+    if (byName || byCode) hits.push({ e, byName, byCode });
+  });
+  /* คนชื่อซ้ำกันหลายสาขา: เอาคนในสาขาที่แจ้งก่อน */
+  hits.sort((a, b) => (b.e.branchId === c.branchId) - (a.e.branchId === c.branchId) || (b.byCode - a.byCode));
+  return hits.slice(0, 4).map(h => {
+    const e = h.e, code = String(e.empCode || '').trim(), prop = {}, why = [];
+    why.push(h.byName && h.byCode ? 'ชื่อและรหัสตรงกับในเคส' : h.byName ? 'ชื่อตรงกับในเคส' : 'รหัสตรงกับในเคส');
+    if (fromTo && fromTo[1] === code) { prop.code = fromTo[2]; why.push('เคสแจ้งแก้รหัส ' + fromTo[1] + ' เป็น ' + fromTo[2]); }
+    else if (newCode && newCode[1] !== code) { prop.code = newCode[1]; why.push('เคสแจ้งรหัสใหม่ ' + newCode[1]); }
+    else if (h.byName && !h.byCode && codes.length === 1 && codes[0] !== code && /ใหม่|แก้|เปลี่ยน/.test(txt)) { prop.code = codes[0]; why.push('พบรหัส ' + codes[0] + ' ในเคส'); }
+    if (!_isEmpEnabled(e) && (reAct || reMove)) { prop.status = 'active'; why.push(reRehire ? 'กลับมาทำงานใหม่' : 'ขอเปิดใช้งาน'); }
+    if (reMove && e.branchId !== c.branchId && /มา|เข้า/.test(txt)) { prop.branch = c.branchId; why.push('ย้ายมาสาขา ' + c.branchId); }
+    if (reRehire) prop.rehire = true;
+    return { id: e.id, why, prop };
+  });
+}
+function _cfxState(c) {
+  if (!window._cfx || window._cfx.caseId !== c.id) window._cfx = { caseId: c.id, items: _cfxDetect(c), q: '' };
+  return window._cfx;
+}
+function _cfxBranchOpts(sel) {
+  return Object.keys(BRANCH_MASTER || {}).sort().map(b => `<option value="${b}"${b === sel ? ' selected' : ''}>${_escH((BRANCH_MASTER[b] && BRANCH_MASTER[b].name) || b)}</option>`).join('');
+}
+function _cfxCard(it, i) {
+  const e = getEmployee(it.id); if (!e) return '';
+  const p = it.prop || {}, sp = _splitNick(e.name);
+  const st = _isEmpEnabled(e) ? 'active' : 'resigned';
+  const row = (lbl, now, ctl, on) => `<div class="cfx-r${on ? ' on' : ''}"><span class="cfx-l">${lbl}</span><span class="cfx-now">${now}</span><span class="cfx-ar">→</span><span class="cfx-to">${ctl}</span></div>`;
+  return `<div class="cfx-c" data-i="${i}">
+    <div class="cfx-who">
+      <label class="cfx-pick"><input type="checkbox" id="cfx-use-${i}" checked onchange="_cfxCount()"></label>
+      <div style="flex:1;min-width:0"><b>${_escH(sp.name)}${sp.nick ? ` <span style="font-weight:600;color:var(--text3)">(${_escH(sp.nick)})</span>` : ''}</b>
+        <div class="cfx-sub">${_escH(e.position || '-')} · สาขา ${_escH(e.branchId)} · ${it.why && it.why.length ? _escH(it.why.join(' · ')) : 'เลือกเอง'}</div></div>
+      <button type="button" class="cfx-x" onclick="_cfxDrop(${i})" title="ไม่ใช่คนนี้">ไม่ใช่คนนี้</button>
+    </div>
+    ${row('สถานะ', st === 'active' ? '<span class="badge badge-green">เปิดใช้งาน</span>' : `<span class="badge badge-red">ปิดใช้งาน</span>${e.disabledReason ? `<small>${_escH(e.disabledReason)}</small>` : ''}`,
+      `<select class="form-select" id="cfx-st-${i}" onchange="_cfxMark(this,'${st}')"><option value="active"${(p.status || st) === 'active' ? ' selected' : ''}>เปิดใช้งาน</option><option value="resigned"${(p.status || st) === 'resigned' ? ' selected' : ''}>ปิดใช้งาน</option></select>`,
+      (p.status || st) !== st)}
+    ${row('รหัสพนักงาน', _escH(e.empCode || '—'),
+      `<input class="form-input" id="cfx-code-${i}" inputmode="numeric" maxlength="12" value="${_escH(p.code || e.empCode || '')}" oninput="_cfxMark(this,'${_escH(e.empCode || '')}')">`,
+      !!p.code && p.code !== e.empCode)}
+    ${row('วันเริ่มงาน', e.startDate ? fmtDate(e.startDate) : '—',
+      `<input class="form-input" type="date" id="cfx-start-${i}" value="${_toDateInputValue(e.startDate)}" onchange="_cfxMark(this,'${_toDateInputValue(e.startDate)}')">${p.rehire ? '<small class="cfx-hint">กลับมาทำงานใหม่ · ถ้าจะนับอายุงานใหม่ ใส่วันที่กลับเข้ามา</small>' : ''}`,
+      false)}
+    ${row('สาขา', _escH(e.branchId),
+      `<select class="form-select" id="cfx-br-${i}" onchange="_cfxMark(this,'${_escH(e.branchId)}');document.getElementById('cfx-mv-${i}').style.display=this.value==='${_escH(e.branchId)}'?'none':''">${_cfxBranchOpts(p.branch || e.branchId)}</select>
+       <span id="cfx-mv-${i}" style="${(p.branch && p.branch !== e.branchId) ? '' : 'display:none'}"><small class="cfx-hint">วันที่ย้าย</small><input class="form-input" type="date" id="cfx-mvd-${i}" value="${new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)}"></span>`,
+      !!p.branch && p.branch !== e.branchId)}
+  </div>`;
+}
+function _cfxPanel(c) {
+  if (c.category !== 'emp' || c.status === 'closed' || !_cfxCan()) return '';
+  const S = _cfxState(c);
+  const dupN = (() => { try { return _empDupGroups(c.branchId).length; } catch (_) { return 0; } })();
+  const dupAsk = /ซ้ำ/.test(_cfxText(c));
+  const list = S.q ? _cfxAllEmps().filter(e => (_cfxStrip(e.name) + ' ' + (e.empCode || '')).includes(S.q.trim()))
+    .sort((a, b) => (b.branchId === c.branchId) - (a.branchId === c.branchId)).slice(0, 6) : [];
+  return `<div class="cfx" id="cfx">
+    <div class="cfx-h"><b>ระบบช่วยแก้ไข</b><span>อ่านจากข้อความของสาขา · ตรวจและแก้ค่าได้ก่อนกดดำเนินการ ยังไม่มีอะไรถูกแก้จนกว่าจะยืนยัน</span></div>
+    ${S.items.length ? S.items.map(_cfxCard).join('') : `<div class="cfx-none">ไม่พบชื่อหรือรหัสพนักงานในข้อความเคส ค้นหาแล้วเลือกคนด้านล่าง</div>`}
+    ${dupAsk || dupN ? `<div class="cfx-dup"><span>${dupN ? `สาขา ${_escH(c.branchId)} มีรายชื่อซ้ำ <b>${dupN}</b> กลุ่ม` : 'เคสนี้พูดถึงรายชื่อซ้ำ'} · รวมหรือลบรายการซ้ำได้ในเครื่องมือตรวจรายชื่อซ้ำ (ย้ายประวัติให้อัตโนมัติ)</span>
+      <button type="button" class="btn btn-sm btn-outline" onclick="closeModal();setTimeout(()=>openEmpDupCheck('${_escH(c.branchId)}'),120)">เปิดเครื่องมือ</button></div>` : ''}
+    <div class="cfx-add"><input class="form-input" id="cfx-q" placeholder="${S.items.length ? 'เพิ่มคนอื่น: ' : ''}ค้นหาชื่อหรือรหัสพนักงาน" value="${_escH(S.q)}" oninput="_cfxSearch(this.value)">
+      ${list.length ? `<div class="cfx-res">${list.map(e => `<button type="button" onclick="_cfxAdd('${e.id}')"><b>${_escH(e.name)}</b><span>${_escH(e.empCode || '—')} · สาขา ${_escH(e.branchId)} · ${_isEmpEnabled(e) ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}</span></button>`).join('')}</div>` : S.q ? '<div class="cfx-none" style="margin-top:6px">ไม่พบ</div>' : ''}</div>
+    ${S.items.length ? `<div class="cfx-go">
+      <label><input type="checkbox" id="cfx-reply" checked> ตอบกลับสาขาว่าแก้แล้ว และตั้งเคสเป็น "แก้ไขแล้ว"</label>
+      <button type="button" class="btn btn-accent" id="cfx-btn" onclick="_cfxAsk()">ดำเนินการ</button></div>` : ''}
+  </div>`;
+}
+function _cfxRerender() { const c = (DB.cases || []).find(x => x.id === (window._cfx || {}).caseId); if (!c) return;
+  const el = document.getElementById('cfx'); if (el) { el.outerHTML = _cfxPanel(c); _cfxCount(); } }
+function _cfxSearch(v) { window._cfx.q = v; _cfxRerender(); const q = document.getElementById('cfx-q'); if (q) { q.focus(); q.setSelectionRange(v.length, v.length); } }
+function _cfxAdd(id) { const S = window._cfx; if (!S.items.some(x => x.id === id)) S.items.push({ id, why: [], prop: {} }); S.q = ''; _cfxRerender(); }
+function _cfxDrop(i) { window._cfx.items.splice(i, 1); _cfxRerender(); }
+function _cfxMark(el, was) { const r = el.closest('.cfx-r'); if (r) r.classList.toggle('on', String(el.value) !== String(was)); _cfxCount(); }
+/* อ่านค่าจากฟอร์ม → รายการสิ่งที่จะเปลี่ยนของแต่ละคน */
+function _cfxPlan() {
+  const out = [];
+  (window._cfx.items || []).forEach((it, i) => {
+    const e = getEmployee(it.id); if (!e) return;
+    if (!document.getElementById('cfx-use-' + i)?.checked) return;
+    const v = id => (document.getElementById(id)?.value || '').trim();
+    const ch = { e, list: [] };
+    const st = v('cfx-st-' + i), code = v('cfx-code-' + i), start = v('cfx-start-' + i), br = v('cfx-br-' + i);
+    if (st && st !== (_isEmpEnabled(e) ? 'active' : 'resigned')) { ch.status = st; ch.list.push(st === 'active' ? 'เปิดใช้งาน' : 'ปิดใช้งาน'); }
+    if (code && code !== String(e.empCode || '')) { ch.code = code; ch.list.push('รหัส ' + (e.empCode || '—') + ' → ' + code); }
+    if (start && start !== _toDateInputValue(e.startDate)) { ch.start = start; ch.list.push('วันเริ่มงาน ' + (e.startDate ? fmtDate(e.startDate) : '—') + ' → ' + fmtDate(start)); }
+    if (br && br !== e.branchId) { ch.branch = br; ch.moveDate = v('cfx-mvd-' + i) || new Date().toISOString().slice(0, 10); ch.list.push('ย้ายสาขา ' + e.branchId + ' → ' + br); }
+    if (ch.list.length) out.push(ch);
+  });
+  return out;
+}
+function _cfxCount() {
+  const b = document.getElementById('cfx-btn'); if (!b) return;
+  let n = 0; try { n = _cfxPlan().reduce((a, x) => a + x.list.length, 0); } catch (_) {}
+  b.disabled = !n; b.textContent = n ? 'ดำเนินการ ' + n + ' รายการ' : 'ไม่มีอะไรต้องแก้';
+}
+function _cfxAsk() {
+  const plan = _cfxPlan(); if (!plan.length) { notify('ไม่มีอะไรต้องแก้', 'error'); return; }
+  /* รหัสใหม่ซ้ำกับคนอื่นที่มีอยู่แล้ว = น่าจะสร้างรายการใหม่ไปแล้ว ต้องรวมรายชื่อแทน ไม่ใช่เปลี่ยนรหัสให้ซ้ำ */
+  for (const ch of plan) if (ch.code) {
+    const other = _cfxAllEmps().find(x => x.id !== ch.e.id && _empCodeKey(x.empCode) === _empCodeKey(ch.code));
+    if (other) { notify(`รหัส ${ch.code} มีอยู่แล้ว (${other.name} · สาขา ${other.branchId}) · ใช้เครื่องมือรวมรายชื่อซ้ำแทน`, 'error'); return; }
+  }
+  const html = plan.map(ch => `<div style="text-align:left;padding:10px 12px;background:var(--surface2);border-radius:10px;margin-top:8px">
+      <b>${_escH(ch.e.name)}</b><ul style="margin:6px 0 0 18px;padding:0;font-size:13px;line-height:1.7">${ch.list.map(x => `<li>${_escH(x)}</li>`).join('')}</ul></div>`).join('');
+  const c = (DB.cases || []).find(x => x.id === window._cfx.caseId);
+  const reply = !!document.getElementById('cfx-reply')?.checked;
+  showConfirm(`แก้ข้อมูลพนักงานตามนี้?${html}${reply ? '<div style="margin-top:10px;font-size:12.5px;color:var(--text3)">แล้วตอบกลับสาขา และตั้งเคสเป็น "แก้ไขแล้ว"</div>' : ''}`,
+    () => _cfxApply(c, plan, reply), { title: 'ยืนยันการแก้ไข', icon: '✓', danger: false, confirmText: 'ยืนยัน แก้ข้อมูล' });
+}
+async function _cfxApply(c, plan, reply) {
+  const done = [], fail = [];
+  for (const ch of plan) {
+    const e = ch.e, before = { ...e };
+    try {
+      if (ch.status || ch.code || ch.start) {
+        if (ch.code) e.empCode = ch.code;
+        if (ch.start) e.startDate = ch.start;
+        if (ch.status === 'active') { e.status = 'active'; delete e.disabledReason; delete e.disabledAt; }
+        if (ch.status === 'resigned') { e.status = 'resigned'; e.disabledReason = e.disabledReason || 'แก้ตามเคส'; e.disabledAt = new Date().toISOString(); }
+        const res = await sbSaveOne('employees', e.id, { ...e });
+        if (res && res.error) { Object.keys(e).forEach(k => delete e[k]); Object.assign(e, before); throw res.error; }
+      }
+      if (ch.branch) {
+        const r = await _moveEmployee(e.id, ch.branch, ch.moveDate, 'ตามเคส: ' + (c ? c.subject : ''));
+        if (r && r.error) throw r.error;
+      }
+      done.push(ch);
+    } catch (err) { fail.push({ ch, err }); console.error('cfx', err); }
+  }
+  if (c && done.length && reply) {
+    const now = new Date().toISOString();
+    c.messages = c.messages || [];
+    c.messages.push({ role: 'admin', author: currentUser.name || currentUser.nick || 'Admin', ts: now,
+      content: 'แก้ไขให้แล้ว\n' + done.map(ch => '• ' + _splitNick(ch.e.name).name + ': ' + ch.list.join(' · ')).join('\n') });
+    c.status = 'resolved'; c.updatedAt = now; c.resolvedAt = now; c.resolvedBy = currentUser.name || currentUser.nick || 'Admin';
+    gsSave('cases', c.id, c);
+  }
+  window._cfx = null;
+  if (fail.length) notify('แก้ไม่สำเร็จ ' + fail.length + ' คน: ' + fail.map(f => _splitNick(f.ch.e.name).name + ' (' + (f.err && f.err.message || 'ไม่ทราบสาเหตุ') + ')').join(', '), 'error');
+  else notify('แก้ข้อมูลพนักงานแล้ว ' + done.length + ' คน');
+  closeModal();
+  if (c) setTimeout(() => { openCaseDetail(c.id); refreshCaseBadge(); }, 150);
 }
 
 // ==================== ADMIN USERS MANAGEMENT (Team Management codes) ====================
