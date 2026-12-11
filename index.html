@@ -27081,6 +27081,28 @@ function _readFabSession() {
   } catch (_) { return null; }
 }
 
+/* ต่ออายุ session ระหว่างใช้งาน (sliding) — เดิมนับ 8 ชม. จากตอนกดเข้าจาก Hub ครั้งล่าสุดเท่านั้น
+   ใช้งานต่อเนื่องเกิน 8 ชม. หรือเปิดแท็บค้างไว้แล้วรีเฟรช/มือถือโหลดแท็บใหม่ → เด้งหน้าล็อกอิน
+   ตอนนี้: มีการใช้งาน (แตะ/พิมพ์/กลับมาที่แท็บ) → เลื่อน loggedInAt เป็นตอนนี้ (อย่างมากทุก 5 นาที)
+   ไม่ใช้งานเกิน 8 ชม. ยังหมดอายุเหมือนเดิม · session ที่หมดแล้วไม่ต่อให้ · ไม่แตะตัวตนในนั้น */
+let _ssoTouchAt = 0;
+function _touchFabSession() {
+  if (!currentUser) return;
+  const now = Date.now();
+  if (now - _ssoTouchAt < 5 * 60 * 1000) return;
+  _ssoTouchAt = now;
+  try {
+    const raw = localStorage.getItem(FAB_SESSION_KEY); if (!raw) return;
+    const s = JSON.parse(raw); if (!s || !s.loggedInAt) return;
+    const age = now - new Date(s.loggedInAt).getTime();
+    if (isNaN(age) || age > FAB_SESSION_TTL_MS || age < 60 * 1000) return;
+    s.loggedInAt = new Date(now).toISOString();
+    localStorage.setItem(FAB_SESSION_KEY, JSON.stringify(s));
+  } catch (_) {}
+}
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, _touchFabSession, { passive: true, capture: true }));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') _touchFabSession(); });
+
 function trySsoAutoLogin() {
   if (currentUser) return false; // ล็อกอินอยู่แล้ว
   const s = _readFabSession();
