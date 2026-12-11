@@ -3231,6 +3231,10 @@
   .cfx-go .btn{width:100%}
 }
 .cfx-hr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cfx-fold{display:flex;align-items:center;gap:10px;padding:9px 12px}
+.cfx-fd{width:22px;height:22px;border-radius:50%;background:#DCFCE7;color:#15803D;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.cfx-ft{flex:1;min-width:0;font-size:12.5px;color:var(--text3)}
+.cfx-ft b{color:var(--text);font-weight:800;margin-right:6px}
 .cfx-st{font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px}
 .cfx-st.ld{background:var(--surface2);color:var(--text2)}
 .cfx-st.ai{background:#EDE9FE;color:#6D28D9}
@@ -25102,6 +25106,8 @@ function _cfxOpDesc(o, bid) {
 }
 function _cfxPanel(c) {
   if (c.status === 'closed' || !_cfxCan()) return '';
+  /* เคสแก้ไขแล้ว → พับเหลือแถบเดียว (ข้อมูลในเครื่องอาจยังเป็นค่าเก่า ไม่ควรเสนอให้แก้ซ้ำ) กดเปิดได้ */
+  if (c.status === 'resolved' && !(window._cfxOpen || {})[c.id]) return `<div class="cfx cfx-fold" id="cfx"><span class="cfx-fd">✓</span><span class="cfx-ft"><b>ผู้ช่วย AI</b> เคสนี้แก้ไขแล้ว</span><button type="button" class="cfx-x" onclick="_cfxUnfold('${c.id}')">เปิดดู</button></div>`;
   const S = _cfxState(c), emp = c.category === 'emp';
   const dupN = (() => { try { return _empDupGroups(c.branchId).length; } catch (_) { return 0; } })();
   const dupShow = S.dup || dupN || /ซ้ำ/.test(_cfxText(c));
@@ -25136,6 +25142,11 @@ function _cfxPanel(c) {
     </div>
     <div class="cfx-go"><button type="button" class="btn btn-accent" id="cfx-btn" onclick="_cfxAsk()">ดำเนินการ</button></div>
   </div>`;
+}
+function _cfxUnfold(id) {
+  (window._cfxOpen = window._cfxOpen || {})[id] = true;
+  const c = (DB.cases || []).find(x => x.id === id), el = document.getElementById('cfx'); if (!c || !el) return;
+  el.outerHTML = _cfxPanel(c); _cfxCount();
 }
 function _cfxRerender() {
   const c = (DB.cases || []).find(x => x.id === (window._cfx || {}).caseId); if (!c) return;
