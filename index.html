@@ -25897,7 +25897,18 @@ function renderAdminChatLogs() {
 }
 
 /* ===== หน้าภาพรวม: เสียงลูกค้า → หัวข้อที่ควรสอน (แอดมิน / VP / COO / BZM) ===== */
-let _cfOvw = { days: 30, rows: null, err: '', loading: false, zone: '', open: {}, prog: '' };
+/* เลือกดูเป็นรายเดือน: โหลด 120 วันครั้งเดียว (เพดานของ train_hints_overview) แล้วกรองเดือนในเครื่อง
+   เดือนที่เลือกได้ = เดือนที่วันที่ 1 อยู่ในช่วง 120 วัน · ค่าเริ่มต้นเดือนนี้ ถ้าเดือนนี้ยังไม่มีข้อมูล (VOC นำเข้าหลังจบเดือน) ไปเดือนก่อนให้ครั้งเดียว */
+let _cfOvw = { days: 120, month: '', autoMonth: true, rows: null, err: '', loading: false, zone: '', open: {}, prog: '' };
+const _CF_TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const _cfOvMonthLabel = ym => { const [y, m] = ym.split('-').map(Number); return _CF_TH_M[m - 1] + ' ' + (y + 543); };
+function _cfOvMonths() {
+  const now = new Date(), floor = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 119), out = [];
+  for (let i = 0; i < 6; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); if (d < floor) break; out.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
+  return out;
+}
+const _cfOvInMonth = r => String(r.d || '').slice(0, 7) === _cfOvw.month;
+function _cfOvDaysFor(ym) { const [y, m] = ym.split('-').map(Number); return Math.min(120, Math.max(1, Math.ceil((Date.now() - new Date(y, m - 1, 1).getTime()) / 864e5) + 1)); }
 const _cfOvName = c => (BRANCH_MASTER[c] && BRANCH_MASTER[c].name) || c;
 const _cfOvZone = c => (BRANCH_MASTER[c] && BRANCH_MASTER[c].manager) || 'ไม่ระบุ BZM';
 function _cfOvRender() { if (currentPage === 'admin-voc-train') { const m = document.getElementById('main-content'); if (m) m.innerHTML = renderCfOverview(); } }
@@ -25911,23 +25922,25 @@ async function cfOvLoad() {
     const r = await c.rpc('train_hints_overview', { p_codes: codes, p_days: _cfOvw.days });
     if (r.error) throw r.error;
     _cfOvw.rows = r.data || [];
+    const ms = _cfOvMonths(); if (!ms.includes(_cfOvw.month)) _cfOvw.month = ms[0];
+    if (_cfOvw.autoMonth) { _cfOvw.autoMonth = false; if (!_cfOvw.rows.some(_cfOvInMonth) && ms[1]) _cfOvw.month = ms[1]; }
   } catch (e) { _cfOvw.rows = null; _cfOvw.err = /PGRST202|schema cache|does not exist|Could not find/i.test(String((e && (e.message || e.code)) || e)) ? 'setup' : 'fail'; }
   _cfOvw.loading = false; _cfOvRender();
 }
-function cfOvDays(n) { _cfOvw.days = n; _cfOvw.rows = null; cfOvLoad(); }
+function cfOvMonth(ym) { _cfOvw.month = ym; _cfOvw.autoMonth = false; _cfOvRender(); }
 function cfOvZone(v) { _cfOvw.zone = v; _cfOvRender(); }
 function cfOvOpen(c) { _cfOvw.open[c] = !_cfOvw.open[c]; _cfOvRender(); }
 async function cfOvAnalyze() {
   const c = _cfClient(); if (!c || !_cfOvw.rows) return;
-  const todo = [...new Set(_cfOvw.rows.filter(r => !r.modules).map(r => String(r.br).slice(0, 4)))].slice(0, 15);
+  const todo = [...new Set(_cfOvw.rows.filter(r => !r.modules && _cfOvInMonth(r)).map(r => String(r.br).slice(0, 4)))].slice(0, 15);
   for (let i = 0; i < todo.length; i++) {
     _cfOvw.prog = 'กำลังวิเคราะห์ ' + (i + 1) + '/' + todo.length + ' สาขา…'; _cfOvRender();
-    try { await c.functions.invoke('analyze-complaints', { body: { code: todo[i], days: _cfOvw.days } }); } catch (_) {}
+    try { await c.functions.invoke('analyze-complaints', { body: { code: todo[i], days: _cfOvDaysFor(_cfOvw.month) } }); } catch (_) {}
   }
   _cfOvw.prog = ''; _cfOvw.loading = false; await cfOvLoad();
 }
 function _cfOvRows() {
-  let rows = _cfOvw.rows || [];
+  let rows = (_cfOvw.rows || []).filter(_cfOvInMonth);
   if (_cfOvw.zone) rows = rows.filter(r => _cfOvZone(String(r.br).slice(0, 4)) === _cfOvw.zone);
   return rows;
 }
@@ -25944,7 +25957,7 @@ function cfOvTopic(i) {
   });
   const groups = [...byBr.entries()].sort((a, b) => b[1].length - a[1].length);
   const total = groups.reduce((n, g) => n + g[1].length, 0);
-  const body = '<div style="font-size:13px;color:var(--text2);margin-bottom:12px">' + _escH((MODULES[mid] || {}).name || mid) + ' · <b>' + total + ' เคส</b> · <b>' + groups.length + ' สาขา</b> · ' + _cfOvw.days + ' วันล่าสุด</div>' +
+  const body = '<div style="font-size:13px;color:var(--text2);margin-bottom:12px">' + _escH((MODULES[mid] || {}).name || mid) + ' · <b>' + total + ' เคส</b> · <b>' + groups.length + ' สาขา</b> · เดือน ' + _cfOvMonthLabel(_cfOvw.month) + '</div>' +
     groups.map(([code, list]) => '<div style="border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap"><b style="font-size:14px">' + _escH(_cfOvName(code)) + '</b><span style="font-size:12px;color:var(--text3)">' + _escH(_cfOvZone(code)) + ' · ' + list.length + ' เคส</span></div>' +
       list.map(r => {
         const c = String(r.c || '').replace(/\s+/g, ' ').trim(), tag = _cfTag(r);
@@ -25979,8 +25992,8 @@ function renderCfOverview() {
   const scope = isBzmRole() ? 'สาขาในโซนของคุณ' : (isExecRole() ? 'ทุกสาขา' : 'ทุกสาขา');
   const nBr = getAccessibleBranches().length;
   const head = '<div class="page-hero"><div class="page-hero-body"><div class="page-hero-title">เสียงลูกค้า → หัวข้อที่ควรสอน</div>' +
-    '<div class="page-hero-sub">คอมเพลนจาก VOC (คะแนน ≤ 6) และ Facebook ' + _cfOvw.days + ' วันล่าสุด · ' + scope + ' ' + nBr + ' สาขา</div></div>' +
-    '<div class="cfo-ctl">' + [30, 60, 90].map(n => '<button type="button" class="cfo-day' + (n === _cfOvw.days ? ' on' : '') + '" onclick="cfOvDays(' + n + ')">' + n + ' วัน</button>').join('') + '</div></div>';
+    '<div class="page-hero-sub">คอมเพลนจาก VOC (คะแนน ≤ 6) และ Facebook · ' + (_cfOvw.month ? 'เดือน ' + _cfOvMonthLabel(_cfOvw.month) + ' · ' : '') + scope + ' ' + nBr + ' สาขา</div></div>' +
+    '<div class="cfo-ctl">' + _cfOvMonths().map(ym => '<button type="button" class="cfo-day' + (ym === _cfOvw.month ? ' on' : '') + '" onclick="cfOvMonth(\'' + ym + '\')"' + (_cfOvw.rows ? '' : ' disabled') + '>' + _cfOvMonthLabel(ym) + '</button>').join('') + '</div></div>';
   const css = '<style>.cfo-ctl{display:flex;gap:6px;flex-wrap:wrap}.cfo-day{border:1.5px solid var(--border2);background:var(--surface);color:var(--text2);font:700 13px inherit;font-family:inherit;border-radius:999px;padding:7px 15px;cursor:pointer;min-height:38px}.cfo-day.on{background:var(--text);color:#fff;border-color:var(--text)}' +
     '.cfo-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}.cfo-kc{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px}.cfo-kn{font-size:30px;font-weight:800;line-height:1.1}.cfo-kl{font-size:12.5px;color:var(--text3);margin-top:3px}' +
     '.cfo-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:16px}.cfo-h{font-size:15.5px;font-weight:800;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cfo-h small{font-size:12.5px;font-weight:500;color:var(--text3)}' +
