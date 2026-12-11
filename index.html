@@ -3188,7 +3188,7 @@
 .ts-one-p small{display:block;font-size:11.5px;color:var(--text3)}
 .ts-one-ft{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--border)}
 
-/* ระบบช่วยแก้ไข ในเคสแก้ไขข้อมูลพนักงาน */
+/* ผู้ช่วย AI ในเคส */
 .cfx{border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--surface)}
 .cfx-h{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}
 .cfx-h b{font-size:13.5px;font-weight:800;color:var(--text)}
@@ -3230,6 +3230,24 @@
   .cfx-l{margin-top:4px}
   .cfx-go .btn{width:100%}
 }
+.cfx-hr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cfx-st{font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px}
+.cfx-st.ld{background:var(--surface2);color:var(--text2)}
+.cfx-st.ai{background:#EDE9FE;color:#6D28D9}
+.cfx-st.er{background:#FEF2F2;color:#B91C1C;font-weight:700}
+.cfx-sk{display:flex;flex-direction:column;gap:7px;margin-bottom:10px}
+.cfx-sk i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--surface2),#f4f4f4,var(--surface2));background-size:200% 100%;animation:cfxsk 1.2s linear infinite}
+.cfx-sk i:nth-child(2){width:80%}.cfx-sk i:nth-child(3){width:55%}
+@keyframes cfxsk{to{background-position:-200% 0}}
+.cfx-sum{font-size:13px;font-weight:700;color:var(--text);background:#F5F3FF;border-radius:8px;padding:8px 11px;margin-bottom:8px;line-height:1.5}
+.cfx-op .cfx-who{margin:0;cursor:pointer}
+.cfx-man{font-size:12.5px;background:var(--surface2);border-radius:8px;padding:8px 11px;margin-bottom:8px}
+.cfx-man b{font-size:12px}.cfx-man ul{margin:4px 0 0 18px;padding:0;line-height:1.6;color:var(--text2)}
+.cfx-rep{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
+.cfx-rep .form-textarea{font-size:13px;min-height:70px}
+.cfx-rl{font-size:12px;color:var(--text2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.cfx-rl .form-select{width:auto;min-height:32px;padding:4px 8px;font-size:12.5px}
+.cfx-go{justify-content:flex-end}
 </style>
 <style>
 /* ═══════════ หน้า Admin แบบใหม่ · "ใบสั่งอาหาร" ═══════════
@@ -24761,7 +24779,7 @@ function openCaseDetail(caseId) {
     </div>
     <!-- status switcher (admin only) -->
     ${statusSwitcher}
-    <!-- เคสแก้ข้อมูลพนักงาน: ระบบเสนอการแก้ไข แอดมินกดดำเนินการเอง -->
+    <!-- ผู้ช่วย AI: เสนอการแก้ไข + ร่างคำตอบ แอดมินกดดำเนินการเอง -->
     ${_cfxPanel(c)}
     <!-- thread -->
     <div style="max-height:340px;overflow-y:auto;padding-right:4px;margin-bottom:8px">${messagesHtml}</div>
@@ -24827,20 +24845,27 @@ function deleteCase(caseId) {
   }, { title:'ลบเคส', icon:'🗑', confirmText:'ลบเคส' });
 }
 
-/* ==================== เคสแก้ไขข้อมูลพนักงาน: ระบบช่วยแก้ไข ====================
-   อ่านข้อความของสาขาในเคส หาพนักงานที่พูดถึง (ชื่อ-นามสกุล หรือรหัส 6 หลัก)
-   แล้วเสนอสิ่งที่ต้องแก้: เปิดใช้งาน · รหัสใหม่ · วันเริ่มงาน · ย้ายเข้าสาขาที่แจ้ง
-   ไม่แก้อะไรเองเด็ดขาด แอดมินตรวจ/แก้ค่าที่เสนอได้ทุกช่อง แล้วต้องกด "ดำเนินการ" และยืนยันอีกครั้ง
-   เคสจริงที่ผ่านมามี 5 แบบ: กลับมาทำงาน (รหัสใหม่) · แก้รหัสผิด · เปิดใช้งานคนที่ปิดไป · ย้ายมาสาขานี้ · รายชื่อซ้ำ */
+/* ==================== ผู้ช่วย AI ในเคส (ทุกหมวด) ====================
+   เปิดเคสแล้ว AI อ่านข้อความของสาขาพร้อมข้อมูลของสาขานั้น (รายชื่อพนักงาน · บันทึกการสอน 120 วัน · แผนการสอน)
+   แล้วเสนอสิ่งที่ระบบทำให้ได้ + ร่างคำตอบถึงสาขา ใช้ช่องทาง AI เดียวกับน้องแฮปปี้ (Apps Script action:'chat'
+   ตามผู้ให้บริการ/รุ่นที่ตั้งไว้ในหน้าตั้งค่าบอท) ไม่มีเลขบัตรประชาชนหรือข้อมูลอื่นนอกจากที่ระบบนี้เก็บ
+   ไม่แก้อะไรเองเด็ดขาด: ทุกข้อเสนอแก้ได้/ติ๊กออกได้ ต้องกด "ดำเนินการ" แล้วยืนยันอีกครั้ง
+   AI ใช้ id ได้เฉพาะที่ส่งไปให้ ข้อเสนอที่อ้าง id ไม่มีอยู่จริงหรือค่าผิดรูปแบบถูกตัดทิ้งก่อนแสดง
+   AI ไม่ตอบ: หมวดแก้ไขข้อมูลพนักงานยังใช้การอ่านแบบกฎ (ชื่อ/รหัส/คำสำคัญ) ได้เหมือนเดิม */
 function _cfxCan() {
   return currentUser?.type === 'admin' && !isBzmRole() && !isExecRole() && canEditPage('admin-cases');
 }
 const _cfxStrip = s => String(s || '').replace(/(นางสาว|น\.ส\.|นาง|นาย|ด\.ช\.|ด\.ญ\.|คุณ|น้อง)\s*/g, '').replace(/\s+/g, ' ').trim();
+const CFX_POS = Object.values(POSITION_BY_GROUP).flat();
+const _cfxISO = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && +String(v).slice(0, 4) > 2000 && +String(v).slice(0, 4) < 2100;
+const _cfxToday = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+const _cfxYm = d => { const x = new Date(); x.setDate(1); x.setMonth(x.getMonth() + d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); };
 function _cfxText(c) {
   return [c.subject, c.description].concat((c.messages || []).filter(m => m && m.role === 'branch').map(m => m.content)).filter(Boolean).join('\n');
 }
 function _cfxAllEmps() { return Object.values(DB.employees || {}).flat().filter(Boolean); }
-/* อ่านข้อความ → [{id, why[], prop{status, code, start, branch}}] */
+function _cfxNameHit(e, flat) { const nm = _cfxStrip(_splitNick(e.name).name).replace(/\s+/g, ''); return nm.length >= 4 && flat.includes(nm); }
+/* อ่านแบบกฎ (ใช้ตอน AI ไม่ตอบ) → [{id, why[], prop{status, code, start, branch}}] */
 function _cfxDetect(c) {
   const txt = _cfxText(c), flat = _cfxStrip(txt).replace(/\s+/g, '');
   const codes = [...new Set(txt.match(/(?<!\d)\d{6}(?!\d)/g) || [])];
@@ -24851,13 +24876,11 @@ function _cfxDetect(c) {
   const reRehire = /ลาออก/.test(txt) && /กลับ/.test(txt);
   const hits = [];
   _cfxAllEmps().forEach(e => {
-    const nm = _cfxStrip(_splitNick(e.name).name).replace(/\s+/g, '');
     const code = String(e.empCode || '').trim();
-    const byName = nm.length >= 4 && flat.includes(nm);
+    const byName = _cfxNameHit(e, flat);
     const byCode = !!code && codes.includes(code) && !(newCode && newCode[1] === code) && !(fromTo && fromTo[2] === code);
     if (byName || byCode) hits.push({ e, byName, byCode });
   });
-  /* คนชื่อซ้ำกันหลายสาขา: เอาคนในสาขาที่แจ้งก่อน */
   hits.sort((a, b) => (b.e.branchId === c.branchId) - (a.e.branchId === c.branchId) || (b.byCode - a.byCode));
   return hits.slice(0, 4).map(h => {
     const e = h.e, code = String(e.empCode || '').trim(), prop = {}, why = [];
@@ -24871,8 +24894,126 @@ function _cfxDetect(c) {
     return { id: e.id, why, prop };
   });
 }
+
+/* ---------- AI ---------- */
+function _cfxContext(c) {
+  const bid = c.branchId, txt = _cfxText(c), flat = _cfxStrip(txt).replace(/\s+/g, '');
+  const codes = txt.match(/(?<!\d)\d{6}(?!\d)/g) || [];
+  const E = e => ({ id: e.id, name: e.name, code: e.empCode || '', position: e.position || '', status: _isEmpEnabled(e) ? 'active' : 'resigned',
+    disabledReason: e.disabledReason || '', startDate: e.startDate || '', branch: e.branchId });
+  const all = _cfxAllEmps();
+  const own = all.filter(e => e.branchId === bid);
+  const other = all.filter(e => e.branchId !== bid && (codes.includes(String(e.empCode || '').trim()) || _cfxNameHit(e, flat)));
+  const nm = id => (getEmployee(id) || {}).name || id;
+  const mod = id => id + ' ' + ((MODULES[id] || {}).name || '');
+  const since = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+  const trainings = (DB.trainings || []).filter(t => t.branchId === bid && String(t.date || '').slice(0, 10) >= since)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 80)
+    .map(t => ({ id: t.id, date: String(t.date || '').slice(0, 10), module: mod(t.moduleId), trainees: (t.traineeIds || []).map(nm), trainer: t.trainerName || '',
+      eval: t.eval ? { result: t.eval.result, date: t.eval.evalDate || '' } : null }));
+  const plans = [_cfxYm(-1), _cfxYm(0), _cfxYm(1)].flatMap(m => (getCoachingPlan(bid, m).items || []).map(it => ({ month: m, itemId: it.id,
+    module: mod(it.moduleId), employees: (it.empIds || []).map(nm), planDate: it.planDate || '', evalDate: it.evalDate || '' })));
+  return { today: _cfxToday(), branchId: bid, branchName: c.branchName || '',
+    case: { category: (CASE_CATEGORIES[c.category] || {}).label || c.category, subject: c.subject || '',
+      messages: (c.messages || []).slice(-12).map(m => ({ from: m.role === 'branch' ? 'สาขา' : 'แอดมิน', text: String(m.content || '').slice(0, 1500) })) },
+    employees: own.concat(other).slice(0, 160).map(E), trainings, plans, positions: CFX_POS, branchCodes: Object.keys(BRANCH_MASTER || {}) };
+}
+const CFX_SYSTEM = `คุณคือผู้ช่วยแอดมินของระบบบันทึกการสอนงานพนักงานร้านอาหาร (Training Record)
+อ่านเคสที่สาขาส่งมาพร้อมข้อมูลของสาขา แล้วเสนอสิ่งที่ระบบทำได้เพื่อแก้ปัญหา และร่างข้อความตอบกลับสาขา
+แอดมินจะตรวจทุกข้อก่อนกดดำเนินการ
+ตอบเป็น JSON อย่างเดียว ไม่มีข้อความอื่น ไม่มี markdown:
+{"summary":"สาขาขออะไร 1 ประโยค","actions":[],"manual":["สิ่งที่แอดมินต้องทำเองเพราะระบบทำให้ไม่ได้"],"reply":"ข้อความตอบกลับสาขา","status":"resolved หรือ in_progress"}
+actions ใช้ได้เท่านี้:
+{"type":"emp_update","empId":"id","set":{"status":"active|resigned","empCode":"รหัส","startDate":"YYYY-MM-DD","position":"จาก positions","name":"ชื่อ นามสกุล (ชื่อเล่น)"},"why":"เหตุผลสั้น"} ใส่เฉพาะช่องที่ต้องเปลี่ยน
+{"type":"emp_move","empId":"id","toBranch":"รหัสสาขาจาก branchCodes","date":"YYYY-MM-DD","why":""}
+{"type":"emp_dup","why":""} มีรายชื่อพนักงานซ้ำ ให้แอดมินรวมด้วยเครื่องมือรวมรายชื่อซ้ำ (ย้ายประวัติให้)
+{"type":"eval_reset","trainingId":"id","why":""} ลบผลประเมินของบันทึกการสอนนั้น ให้สาขาประเมินใหม่ (สาขาประเมินผิด)
+{"type":"training_delete","trainingId":"id","why":""} ลบบันทึกการสอนที่บันทึกผิดหรือซ้ำ
+{"type":"plan_item_delete","month":"YYYY-MM","itemId":"id","why":""} ลบแผนการสอนข้อนั้น
+กฎ:
+- ใช้ id ที่มีในข้อมูลเท่านั้น ห้ามแต่ง
+- ระบุคนหรือรายการไม่ได้แน่ชัด หรือเข้าได้หลายรายการ ห้ามเดา: ไม่ต้องใส่ action นั้น แล้วถามสาขาใน reply และ status = in_progress
+- ปีในวันที่เป็น ค.ศ. เสมอ ถ้าสาขาเขียน พ.ศ. ให้ลบ 543
+- กลับมาทำงานใหม่พร้อมรหัสใหม่: emp_update เปิดใช้งาน + empCode ใหม่ ถ้ามีพนักงานรหัสใหม่นั้นอยู่แล้วให้ใช้ emp_dup แทน
+- พนักงานย้ายมาสาขานี้: emp_move ไปที่ branchId ของเคส
+- ปัญหาการใช้งาน บั๊ก ข้อเสนอแนะ: ไม่ต้องมี actions ใส่สิ่งที่ต้องทำใน manual และตอบสาขาให้เหมาะ
+- reply: ภาษาไทย สุภาพ สั้น ลงท้ายครับ เขียนเหมือนแอดมินกดดำเนินการตาม actions แล้ว บอกสิ่งที่แก้ให้ หรือถามข้อมูลที่ขาด
+- summary, why, manual เขียนภาษาไทยสั้น ๆ`;
+async function _cfxRunAI(caseId, force) {
+  const c = (DB.cases || []).find(x => x.id === caseId); if (!c) return;
+  const S = window._cfx; if (!S || S.caseId !== caseId) return;
+  window._cfxAiCache = window._cfxAiCache || {};
+  if (!force && window._cfxAiCache[S.key]) { _cfxUseAI(c, window._cfxAiCache[S.key]); _cfxRerender(); return; }
+  S.loading = true; S.err = ''; _cfxRerender();
+  let out = null, err = '';
+  try {
+    const res = await gsFetchHedged({ action: 'chat', system: CFX_SYSTEM, cfg: _chatCfg(),
+      messages: [{ role: 'user', content: 'ข้อมูลเคสและสาขา (JSON):\n' + JSON.stringify(_cfxContext(c)) }] },
+      { hedgeMs: 12000, maxTries: 3, totalMs: 60000 });
+    if (res.error) throw new Error(res.error);
+    const raw = String(res.reply || ''), a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+    if (a < 0 || b <= a) throw new Error('AI ไม่ได้ตอบเป็นรูปแบบที่อ่านได้');
+    out = JSON.parse(raw.slice(a, b + 1));
+  } catch (e) { err = (e && e.name === 'AbortError') ? 'AI ตอบช้าจนหมดเวลา' : String((e && e.message) || e || 'เชื่อมต่อไม่ได้').slice(0, 120); }
+  const S2 = window._cfx; if (!S2 || S2.caseId !== caseId) return;   // ผู้ใช้ปิด/เปลี่ยนเคสไปแล้ว
+  S2.loading = false;
+  if (out) { window._cfxAiCache[S2.key] = out; _cfxUseAI(c, out); }
+  else S2.err = err;
+  _cfxRerender();
+}
+/* ตรวจทุกข้อที่ AI เสนอกับข้อมูลจริงก่อนแสดง */
+function _cfxUseAI(c, ai) {
+  const S = window._cfx, bid = c.branchId, items = [], ops = [];
+  let dropped = 0, dup = false;
+  const item = id => { let it = items.find(x => x.id === id); if (!it) { it = { id, why: [], prop: {} }; items.push(it); } return it; };
+  (Array.isArray(ai.actions) ? ai.actions : []).forEach(x => {
+    const why = String((x && x.why) || '').slice(0, 160);
+    try {
+      if (x.type === 'emp_update' || x.type === 'emp_move') {
+        const e = getEmployee(x.empId); if (!e) { dropped++; return; }
+        const it = item(e.id), p = it.prop; if (why) it.why.push(why);
+        if (x.type === 'emp_move') {
+          if (!BRANCH_MASTER[x.toBranch] || x.toBranch === e.branchId) { dropped++; return; }
+          p.branch = x.toBranch; p.moveDate = _cfxISO(x.date) ? x.date : _cfxToday(); return;
+        }
+        const s = x.set || {};
+        if (s.status === 'active' || s.status === 'resigned') p.status = s.status;
+        if (s.empCode != null && /^\d{4,8}$/.test(String(s.empCode).trim())) p.code = String(s.empCode).trim();
+        if (_cfxISO(s.startDate)) p.start = s.startDate;
+        if (s.position && CFX_POS.includes(s.position)) p.position = s.position;
+        if (s.name && String(s.name).trim().length >= 3) p.name = String(s.name).trim().slice(0, 80);
+        if (!Object.keys(p).length) { dropped++; items.splice(items.indexOf(it), 1); }
+      } else if (x.type === 'emp_dup') dup = true;
+      else if (x.type === 'eval_reset' || x.type === 'training_delete') {
+        const t = (DB.trainings || []).find(t => t.id === x.trainingId);
+        if (!t || t.branchId !== bid || (x.type === 'eval_reset' && !t.eval)) { dropped++; return; }
+        if (!ops.some(o => o.kind === x.type && o.id === t.id)) ops.push({ kind: x.type, id: t.id, why });
+      } else if (x.type === 'plan_item_delete') {
+        if (!/^\d{4}-\d{2}$/.test(String(x.month || ''))) { dropped++; return; }
+        const it = (getCoachingPlan(bid, x.month).items || []).find(i => i.id === x.itemId);
+        if (!it) { dropped++; return; }
+        ops.push({ kind: 'plan_item_delete', id: it.id, month: x.month, why });
+      } else dropped++;
+    } catch (_) { dropped++; }
+  });
+  Object.assign(S, { src: 'ai', items, ops, dup, dropped,
+    summary: String(ai.summary || '').slice(0, 300),
+    manual: (Array.isArray(ai.manual) ? ai.manual : []).map(x => String(x || '').slice(0, 200)).filter(Boolean).slice(0, 6),
+    reply: S.replyEdited ? S.reply : String(ai.reply || '').slice(0, 2000), status: ai.status === 'in_progress' ? 'in_progress' : 'resolved' });
+}
+
+/* ---------- state + UI ---------- */
+function _cfxKey(c) { return c.id + ':' + (c.messages || []).length; }
 function _cfxState(c) {
-  if (!window._cfx || window._cfx.caseId !== c.id) window._cfx = { caseId: c.id, items: _cfxDetect(c), q: '' };
+  const k = _cfxKey(c);
+  if (!window._cfx || window._cfx.key !== k) {
+    window._cfx = { caseId: c.id, key: k, q: '', items: c.category === 'emp' ? _cfxDetect(c) : [], ops: [], manual: [], dup: false, dropped: 0,
+      reply: '', status: 'resolved', summary: '', src: 'rule', loading: false, err: '' };
+    /* รัน AI เองเฉพาะเคสที่รอแอดมินตอบ (ข้อความล่าสุดมาจากสาขา) · เคสที่ตอบไปแล้วกดปุ่มให้วิเคราะห์เองได้ */
+    const last = (c.messages || []).slice(-1)[0];
+    if (last && last.role === 'branch' && c.status !== 'resolved') setTimeout(() => _cfxRunAI(c.id), 30);
+    else if ((window._cfxAiCache || {})[k]) setTimeout(() => _cfxRunAI(c.id), 30);
+  }
   return window._cfx;
 }
 function _cfxBranchOpts(sel) {
@@ -24883,124 +25024,182 @@ function _cfxCard(it, i) {
   const p = it.prop || {}, sp = _splitNick(e.name);
   const st = _isEmpEnabled(e) ? 'active' : 'resigned';
   const row = (lbl, now, ctl, on) => `<div class="cfx-r${on ? ' on' : ''}"><span class="cfx-l">${lbl}</span><span class="cfx-now">${now}</span><span class="cfx-ar">→</span><span class="cfx-to">${ctl}</span></div>`;
+  const mv = p.branch && p.branch !== e.branchId;
   return `<div class="cfx-c" data-i="${i}">
     <div class="cfx-who">
       <label class="cfx-pick"><input type="checkbox" id="cfx-use-${i}" checked onchange="_cfxCount()"></label>
       <div style="flex:1;min-width:0"><b>${_escH(sp.name)}${sp.nick ? ` <span style="font-weight:600;color:var(--text3)">(${_escH(sp.nick)})</span>` : ''}</b>
-        <div class="cfx-sub">${_escH(e.position || '-')} · สาขา ${_escH(e.branchId)} · ${it.why && it.why.length ? _escH(it.why.join(' · ')) : 'เลือกเอง'}</div></div>
+        <div class="cfx-sub">${_escH(e.position || '-')} · สาขา ${_escH(e.branchId)}${it.why && it.why.length ? ' · ' + _escH(it.why.join(' · ')) : ''}</div></div>
       <button type="button" class="cfx-x" onclick="_cfxDrop(${i})" title="ไม่ใช่คนนี้">ไม่ใช่คนนี้</button>
     </div>
+    ${p.name ? row('ชื่อ', _escH(e.name), `<input class="form-input" id="cfx-name-${i}" maxlength="80" value="${_escH(p.name)}" oninput="_cfxMark(this,'${_escH(e.name)}')">`, p.name !== e.name) : ''}
     ${row('สถานะ', st === 'active' ? '<span class="badge badge-green">เปิดใช้งาน</span>' : `<span class="badge badge-red">ปิดใช้งาน</span>${e.disabledReason ? `<small>${_escH(e.disabledReason)}</small>` : ''}`,
       `<select class="form-select" id="cfx-st-${i}" onchange="_cfxMark(this,'${st}')"><option value="active"${(p.status || st) === 'active' ? ' selected' : ''}>เปิดใช้งาน</option><option value="resigned"${(p.status || st) === 'resigned' ? ' selected' : ''}>ปิดใช้งาน</option></select>`,
       (p.status || st) !== st)}
     ${row('รหัสพนักงาน', _escH(e.empCode || '—'),
       `<input class="form-input" id="cfx-code-${i}" inputmode="numeric" maxlength="12" value="${_escH(p.code || e.empCode || '')}" oninput="_cfxMark(this,'${_escH(e.empCode || '')}')">`,
       !!p.code && p.code !== e.empCode)}
+    ${p.position ? row('ตำแหน่ง', _escH(e.position || '—'), `<select class="form-select" id="cfx-pos-${i}" onchange="_cfxMark(this,'${_escH(e.position || '')}')">${CFX_POS.map(x => `<option${x === p.position ? ' selected' : ''}>${_escH(x)}</option>`).join('')}</select>`, p.position !== e.position) : ''}
     ${row('วันเริ่มงาน', e.startDate ? fmtDate(e.startDate) : '—',
-      `<input class="form-input" type="date" id="cfx-start-${i}" value="${_toDateInputValue(e.startDate)}" onchange="_cfxMark(this,'${_toDateInputValue(e.startDate)}')">${p.rehire ? '<small class="cfx-hint">กลับมาทำงานใหม่ · ถ้าจะนับอายุงานใหม่ ใส่วันที่กลับเข้ามา</small>' : ''}`,
-      false)}
+      `<input class="form-input" type="date" id="cfx-start-${i}" value="${p.start || _toDateInputValue(e.startDate)}" onchange="_cfxMark(this,'${_toDateInputValue(e.startDate)}')">${p.rehire && !p.start ? '<small class="cfx-hint">กลับมาทำงานใหม่ · ถ้าจะนับอายุงานใหม่ ใส่วันที่กลับเข้ามา</small>' : ''}`,
+      !!p.start && p.start !== _toDateInputValue(e.startDate))}
     ${row('สาขา', _escH(e.branchId),
       `<select class="form-select" id="cfx-br-${i}" onchange="_cfxMark(this,'${_escH(e.branchId)}');document.getElementById('cfx-mv-${i}').style.display=this.value==='${_escH(e.branchId)}'?'none':''">${_cfxBranchOpts(p.branch || e.branchId)}</select>
-       <span id="cfx-mv-${i}" style="${(p.branch && p.branch !== e.branchId) ? '' : 'display:none'}"><small class="cfx-hint">วันที่ย้าย</small><input class="form-input" type="date" id="cfx-mvd-${i}" value="${new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)}"></span>`,
-      !!p.branch && p.branch !== e.branchId)}
+       <span id="cfx-mv-${i}" style="${mv ? '' : 'display:none'}"><small class="cfx-hint">วันที่ย้าย</small><input class="form-input" type="date" id="cfx-mvd-${i}" value="${p.moveDate || _cfxToday()}"></span>`,
+      mv)}
   </div>`;
+}
+function _cfxOpDesc(o, bid) {
+  if (o.kind === 'plan_item_delete') {
+    const it = (getCoachingPlan(bid, o.month).items || []).find(i => i.id === o.id) || {};
+    return { t: 'ลบแผนการสอน', d: `${o.month} · ${it.moduleId || ''} ${(MODULES[it.moduleId] || {}).name || ''} · ${(it.empIds || []).map(x => (getEmployee(x) || {}).name || x).join(', ') || 'ไม่ระบุคน'}${it.planDate ? ' · สอน ' + fmtDate(it.planDate) : ''}` };
+  }
+  const t = (DB.trainings || []).find(x => x.id === o.id) || {};
+  const d = `${t.date ? fmtDate(t.date) : ''} · ${t.moduleId || ''} ${(MODULES[t.moduleId] || {}).name || ''} · ${(t.traineeIds || []).map(x => (getEmployee(x) || {}).name || x).join(', ')}${t.eval ? ' · ผลประเมิน ' + t.eval.result : ''}`;
+  return { t: o.kind === 'eval_reset' ? 'ลบผลประเมิน ให้สาขาประเมินใหม่' : 'ลบบันทึกการสอน', d };
 }
 function _cfxPanel(c) {
-  if (c.category !== 'emp' || c.status === 'closed' || !_cfxCan()) return '';
-  const S = _cfxState(c);
+  if (c.status === 'closed' || !_cfxCan()) return '';
+  const S = _cfxState(c), emp = c.category === 'emp';
   const dupN = (() => { try { return _empDupGroups(c.branchId).length; } catch (_) { return 0; } })();
-  const dupAsk = /ซ้ำ/.test(_cfxText(c));
+  const dupShow = S.dup || dupN || /ซ้ำ/.test(_cfxText(c));
   const list = S.q ? _cfxAllEmps().filter(e => (_cfxStrip(e.name) + ' ' + (e.empCode || '')).includes(S.q.trim()))
     .sort((a, b) => (b.branchId === c.branchId) - (a.branchId === c.branchId)).slice(0, 6) : [];
+  const head = S.loading ? '<span class="cfx-st ld">AI กำลังอ่านเคส…</span>'
+    : S.src === 'ai' ? `<span class="cfx-st ai">AI วิเคราะห์แล้ว</span><button type="button" class="cfx-x" onclick="_cfxRunAI('${c.id}',true)">↻ วิเคราะห์ใหม่</button>`
+    : !S.err ? `<button type="button" class="btn btn-sm btn-outline" onclick="_cfxRunAI('${c.id}',true)">ให้ AI วิเคราะห์เคสนี้</button>`
+    : S.err ? `<span class="cfx-st er">AI ไม่ตอบ (${_escH(S.err)})${emp ? ' · ใช้การอ่านแบบกฎแทน' : ''}</span><button type="button" class="cfx-x" onclick="_cfxRunAI('${c.id}',true)">↻ ลองใหม่</button>` : '';
+  const empty = !S.items.length && !S.ops.length;
   return `<div class="cfx" id="cfx">
-    <div class="cfx-h"><b>ระบบช่วยแก้ไข</b><span>อ่านจากข้อความของสาขา · ตรวจและแก้ค่าได้ก่อนกดดำเนินการ ยังไม่มีอะไรถูกแก้จนกว่าจะยืนยัน</span></div>
-    ${S.items.length ? S.items.map(_cfxCard).join('') : `<div class="cfx-none">ไม่พบชื่อหรือรหัสพนักงานในข้อความเคส ค้นหาแล้วเลือกคนด้านล่าง</div>`}
-    ${dupAsk || dupN ? `<div class="cfx-dup"><span>${dupN ? `สาขา ${_escH(c.branchId)} มีรายชื่อซ้ำ <b>${dupN}</b> กลุ่ม` : 'เคสนี้พูดถึงรายชื่อซ้ำ'} · รวมหรือลบรายการซ้ำได้ในเครื่องมือตรวจรายชื่อซ้ำ (ย้ายประวัติให้อัตโนมัติ)</span>
+    <div class="cfx-h"><div class="cfx-hr"><b>ผู้ช่วย AI</b>${head}</div><span>ตรวจและแก้ค่าที่เสนอได้ทุกช่อง ยังไม่มีอะไรถูกแก้จนกว่าจะกดดำเนินการและยืนยัน</span></div>
+    ${S.loading && empty ? '<div class="cfx-sk"><i></i><i></i><i></i></div>' : ''}
+    ${S.summary ? `<div class="cfx-sum">${_escH(S.summary)}</div>` : ''}
+    ${S.items.map(_cfxCard).join('')}
+    ${S.ops.map((o, j) => { const d = _cfxOpDesc(o, c.branchId); return `<div class="cfx-c cfx-op"><label class="cfx-who"><span class="cfx-pick"><input type="checkbox" id="cfx-op-${j}" checked onchange="_cfxCount()"></span>
+      <span style="flex:1;min-width:0"><b>${_escH(d.t)}</b><span class="cfx-sub" style="display:block">${_escH(d.d)}${o.why ? ' · ' + _escH(o.why) : ''}</span></span></label></div>`; }).join('')}
+    ${!S.loading && empty && emp ? `<div class="cfx-none">ไม่พบชื่อหรือรหัสพนักงานที่ต้องแก้ ค้นหาแล้วเลือกคนด้านล่างได้</div>` : ''}
+    ${S.manual.length ? `<div class="cfx-man"><b>ต้องทำเอง</b><ul>${S.manual.map(m => `<li>${_escH(m)}</li>`).join('')}</ul></div>` : ''}
+    ${S.dropped ? `<div class="cfx-hint" style="margin:2px 0 8px">ตัดข้อเสนอของ AI ที่อ้างถึงข้อมูลไม่มีอยู่จริงออก ${S.dropped} ข้อ</div>` : ''}
+    ${dupShow ? `<div class="cfx-dup"><span>${dupN ? `สาขา ${_escH(c.branchId)} มีรายชื่อซ้ำ <b>${dupN}</b> กลุ่ม` : 'เคสนี้พูดถึงรายชื่อซ้ำ'} · รวมหรือลบรายการซ้ำได้ในเครื่องมือตรวจรายชื่อซ้ำ (ย้ายประวัติให้อัตโนมัติ)</span>
       <button type="button" class="btn btn-sm btn-outline" onclick="closeModal();setTimeout(()=>openEmpDupCheck('${_escH(c.branchId)}'),120)">เปิดเครื่องมือ</button></div>` : ''}
-    <div class="cfx-add"><input class="form-input" id="cfx-q" placeholder="${S.items.length ? 'เพิ่มคนอื่น: ' : ''}ค้นหาชื่อหรือรหัสพนักงาน" value="${_escH(S.q)}" oninput="_cfxSearch(this.value)">
-      ${list.length ? `<div class="cfx-res">${list.map(e => `<button type="button" onclick="_cfxAdd('${e.id}')"><b>${_escH(e.name)}</b><span>${_escH(e.empCode || '—')} · สาขา ${_escH(e.branchId)} · ${_isEmpEnabled(e) ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}</span></button>`).join('')}</div>` : S.q ? '<div class="cfx-none" style="margin-top:6px">ไม่พบ</div>' : ''}</div>
-    ${S.items.length ? `<div class="cfx-go">
-      <label><input type="checkbox" id="cfx-reply" checked> ตอบกลับสาขาว่าแก้แล้ว และตั้งเคสเป็น "แก้ไขแล้ว"</label>
-      <button type="button" class="btn btn-accent" id="cfx-btn" onclick="_cfxAsk()">ดำเนินการ</button></div>` : ''}
+    ${emp ? `<div class="cfx-add"><input class="form-input" id="cfx-q" placeholder="${S.items.length ? 'เพิ่มคนอื่น: ' : ''}ค้นหาชื่อหรือรหัสพนักงาน" value="${_escH(S.q)}" oninput="_cfxSearch(this.value)">
+      ${list.length ? `<div class="cfx-res">${list.map(e => `<button type="button" onclick="_cfxAdd('${e.id}')"><b>${_escH(e.name)}</b><span>${_escH(e.empCode || '—')} · สาขา ${_escH(e.branchId)} · ${_isEmpEnabled(e) ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}</span></button>`).join('')}</div>` : S.q ? '<div class="cfx-none" style="margin-top:6px">ไม่พบ</div>' : ''}</div>` : ''}
+    <div class="cfx-rep">
+      <label class="cfx-rl"><input type="checkbox" id="cfx-send" ${S.reply ? 'checked' : ''} onchange="_cfxCount()"> ส่งข้อความตอบกลับสาขา${S.src === 'ai' && S.reply ? ' (AI ร่างไว้ แก้ได้)' : ''}</label>
+      <textarea class="form-textarea" id="cfx-msg" rows="3" maxlength="2000" placeholder="${S.loading ? 'AI กำลังร่างคำตอบ…' : 'พิมพ์ข้อความถึงสาขา'}" oninput="window._cfx.reply=this.value;window._cfx.replyEdited=true;document.getElementById('cfx-send').checked=!!this.value.trim();_cfxCount()">${_escH(S.reply)}</textarea>
+      <label class="cfx-rl">ตั้งสถานะเคสเป็น <select class="form-select" id="cfx-status" onchange="window._cfx.status=this.value">
+        <option value="resolved"${S.status === 'resolved' ? ' selected' : ''}>แก้ไขแล้ว</option>
+        <option value="in_progress"${S.status === 'in_progress' ? ' selected' : ''}>กำลังดำเนินการ</option>
+        <option value=""${S.status === '' ? ' selected' : ''}>ไม่เปลี่ยน</option></select></label>
+    </div>
+    <div class="cfx-go"><button type="button" class="btn btn-accent" id="cfx-btn" onclick="_cfxAsk()">ดำเนินการ</button></div>
   </div>`;
 }
-function _cfxRerender() { const c = (DB.cases || []).find(x => x.id === (window._cfx || {}).caseId); if (!c) return;
-  const el = document.getElementById('cfx'); if (el) { el.outerHTML = _cfxPanel(c); _cfxCount(); } }
+function _cfxRerender() {
+  const c = (DB.cases || []).find(x => x.id === (window._cfx || {}).caseId); if (!c) return;
+  const el = document.getElementById('cfx'); if (!el) return;
+  const m = document.getElementById('cfx-msg'); if (m && document.activeElement === m) window._cfx.reply = m.value;
+  el.outerHTML = _cfxPanel(c); _cfxCount();
+}
 function _cfxSearch(v) { window._cfx.q = v; _cfxRerender(); const q = document.getElementById('cfx-q'); if (q) { q.focus(); q.setSelectionRange(v.length, v.length); } }
 function _cfxAdd(id) { const S = window._cfx; if (!S.items.some(x => x.id === id)) S.items.push({ id, why: [], prop: {} }); S.q = ''; _cfxRerender(); }
 function _cfxDrop(i) { window._cfx.items.splice(i, 1); _cfxRerender(); }
 function _cfxMark(el, was) { const r = el.closest('.cfx-r'); if (r) r.classList.toggle('on', String(el.value) !== String(was)); _cfxCount(); }
-/* อ่านค่าจากฟอร์ม → รายการสิ่งที่จะเปลี่ยนของแต่ละคน */
+/* อ่านค่าจากฟอร์ม → สิ่งที่จะทำทั้งหมด */
 function _cfxPlan() {
-  const out = [];
-  (window._cfx.items || []).forEach((it, i) => {
+  const S = window._cfx, out = [], c = (DB.cases || []).find(x => x.id === S.caseId);
+  (S.items || []).forEach((it, i) => {
     const e = getEmployee(it.id); if (!e) return;
     if (!document.getElementById('cfx-use-' + i)?.checked) return;
-    const v = id => (document.getElementById(id)?.value || '').trim();
-    const ch = { e, list: [] };
+    const v = id => (document.getElementById(id)?.value || '').trim(), has = id => !!document.getElementById(id);
+    const ch = { kind: 'emp', e, list: [] };
     const st = v('cfx-st-' + i), code = v('cfx-code-' + i), start = v('cfx-start-' + i), br = v('cfx-br-' + i);
+    if (has('cfx-name-' + i)) { const n = v('cfx-name-' + i); if (n && n !== e.name) { ch.name = n; ch.list.push('ชื่อ ' + e.name + ' → ' + n); } }
+    if (has('cfx-pos-' + i)) { const p = v('cfx-pos-' + i); if (p && p !== e.position) { ch.position = p; ch.list.push('ตำแหน่ง ' + (e.position || '—') + ' → ' + p); } }
     if (st && st !== (_isEmpEnabled(e) ? 'active' : 'resigned')) { ch.status = st; ch.list.push(st === 'active' ? 'เปิดใช้งาน' : 'ปิดใช้งาน'); }
     if (code && code !== String(e.empCode || '')) { ch.code = code; ch.list.push('รหัส ' + (e.empCode || '—') + ' → ' + code); }
     if (start && start !== _toDateInputValue(e.startDate)) { ch.start = start; ch.list.push('วันเริ่มงาน ' + (e.startDate ? fmtDate(e.startDate) : '—') + ' → ' + fmtDate(start)); }
-    if (br && br !== e.branchId) { ch.branch = br; ch.moveDate = v('cfx-mvd-' + i) || new Date().toISOString().slice(0, 10); ch.list.push('ย้ายสาขา ' + e.branchId + ' → ' + br); }
+    if (br && br !== e.branchId) { ch.branch = br; ch.moveDate = v('cfx-mvd-' + i) || _cfxToday(); ch.list.push('ย้ายสาขา ' + e.branchId + ' → ' + br); }
     if (ch.list.length) out.push(ch);
+  });
+  (S.ops || []).forEach((o, j) => {
+    if (!document.getElementById('cfx-op-' + j)?.checked) return;
+    const d = _cfxOpDesc(o, c ? c.branchId : '');
+    out.push({ kind: o.kind, o, label: d.t, list: [d.d] });
   });
   return out;
 }
+function _cfxReplyOn() { const s = document.getElementById('cfx-send'), m = document.getElementById('cfx-msg'); return !!(s && s.checked && m && m.value.trim()); }
 function _cfxCount() {
   const b = document.getElementById('cfx-btn'); if (!b) return;
-  let n = 0; try { n = _cfxPlan().reduce((a, x) => a + x.list.length, 0); } catch (_) {}
-  b.disabled = !n; b.textContent = n ? 'ดำเนินการ ' + n + ' รายการ' : 'ไม่มีอะไรต้องแก้';
+  let n = 0; try { n = _cfxPlan().reduce((a, x) => a + (x.kind === 'emp' ? x.list.length : 1), 0); } catch (_) {}
+  const r = _cfxReplyOn();
+  b.disabled = !n && !r;
+  b.textContent = n ? 'ดำเนินการ ' + n + ' รายการ' + (r ? ' + ตอบกลับ' : '') : r ? 'ส่งคำตอบ' : 'ไม่มีอะไรต้องทำ';
 }
 function _cfxAsk() {
-  const plan = _cfxPlan(); if (!plan.length) { notify('ไม่มีอะไรต้องแก้', 'error'); return; }
-  /* รหัสใหม่ซ้ำกับคนอื่นที่มีอยู่แล้ว = น่าจะสร้างรายการใหม่ไปแล้ว ต้องรวมรายชื่อแทน ไม่ใช่เปลี่ยนรหัสให้ซ้ำ */
-  for (const ch of plan) if (ch.code) {
+  const plan = _cfxPlan(), reply = _cfxReplyOn() ? document.getElementById('cfx-msg').value.trim() : '';
+  const status = (document.getElementById('cfx-status') || {}).value || '';
+  if (!plan.length && !reply) { notify('ไม่มีอะไรต้องทำ', 'error'); return; }
+  /* รหัสใหม่ซ้ำกับคนอื่นที่มีอยู่แล้ว = น่าจะสร้างรายการใหม่ไปแล้ว ต้องรวมรายชื่อแทน */
+  for (const ch of plan) if (ch.kind === 'emp' && ch.code) {
     const other = _cfxAllEmps().find(x => x.id !== ch.e.id && _empCodeKey(x.empCode) === _empCodeKey(ch.code));
     if (other) { notify(`รหัส ${ch.code} มีอยู่แล้ว (${other.name} · สาขา ${other.branchId}) · ใช้เครื่องมือรวมรายชื่อซ้ำแทน`, 'error'); return; }
   }
-  const html = plan.map(ch => `<div style="text-align:left;padding:10px 12px;background:var(--surface2);border-radius:10px;margin-top:8px">
-      <b>${_escH(ch.e.name)}</b><ul style="margin:6px 0 0 18px;padding:0;font-size:13px;line-height:1.7">${ch.list.map(x => `<li>${_escH(x)}</li>`).join('')}</ul></div>`).join('');
+  const box = (t, lines) => `<div style="text-align:left;padding:10px 12px;background:var(--surface2);border-radius:10px;margin-top:8px"><b>${_escH(t)}</b><ul style="margin:6px 0 0 18px;padding:0;font-size:13px;line-height:1.7">${lines.map(x => `<li>${_escH(x)}</li>`).join('')}</ul></div>`;
+  const html = plan.map(ch => ch.kind === 'emp' ? box(ch.e.name, ch.list) : box(ch.label, ch.list)).join('')
+    + (reply ? `<div style="text-align:left;margin-top:10px;font-size:12.5px;color:var(--text2)"><b>ตอบกลับสาขา:</b><div style="white-space:pre-wrap;margin-top:4px;padding:8px 10px;border:1px solid var(--border);border-radius:8px">${_escH(reply)}</div></div>` : '')
+    + (status ? `<div style="margin-top:8px;font-size:12.5px;color:var(--text3)">ตั้งเคสเป็น "${_escH(CASE_STATUS[status].label)}"</div>` : '');
   const c = (DB.cases || []).find(x => x.id === window._cfx.caseId);
-  const reply = !!document.getElementById('cfx-reply')?.checked;
-  showConfirm(`แก้ข้อมูลพนักงานตามนี้?${html}${reply ? '<div style="margin-top:10px;font-size:12.5px;color:var(--text3)">แล้วตอบกลับสาขา และตั้งเคสเป็น "แก้ไขแล้ว"</div>' : ''}`,
-    () => _cfxApply(c, plan, reply), { title: 'ยืนยันการแก้ไข', icon: '✓', danger: false, confirmText: 'ยืนยัน แก้ข้อมูล' });
+  showConfirm((plan.length ? 'ทำตามนี้?' : 'ส่งคำตอบนี้?') + html, () => _cfxApply(c, plan, reply, status),
+    { title: plan.length ? 'ยืนยันการแก้ไข' : 'ยืนยันส่งคำตอบ', icon: '✓', danger: plan.some(p => p.kind !== 'emp'), confirmText: plan.length ? 'ยืนยัน ดำเนินการ' : 'ส่งคำตอบ' });
 }
-async function _cfxApply(c, plan, reply) {
+async function _cfxApply(c, plan, reply, status) {
   const done = [], fail = [];
+  const save = async (coll, id, rec) => (isTestMode() ? {} : await sbSaveOne(coll, id, rec));   // โหมดทดสอบไม่เขียนลงฐานข้อมูล เหมือน gsSave
   for (const ch of plan) {
-    const e = ch.e, before = { ...e };
     try {
-      if (ch.status || ch.code || ch.start) {
-        if (ch.code) e.empCode = ch.code;
-        if (ch.start) e.startDate = ch.start;
-        if (ch.status === 'active') { e.status = 'active'; delete e.disabledReason; delete e.disabledAt; }
-        if (ch.status === 'resigned') { e.status = 'resigned'; e.disabledReason = e.disabledReason || 'แก้ตามเคส'; e.disabledAt = new Date().toISOString(); }
-        const res = await sbSaveOne('employees', e.id, { ...e });
-        if (res && res.error) { Object.keys(e).forEach(k => delete e[k]); Object.assign(e, before); throw res.error; }
-      }
-      if (ch.branch) {
-        const r = await _moveEmployee(e.id, ch.branch, ch.moveDate, 'ตามเคส: ' + (c ? c.subject : ''));
-        if (r && r.error) throw r.error;
+      if (ch.kind === 'emp') {
+        const e = ch.e, before = { ...e };
+        if (ch.status || ch.code || ch.start || ch.name || ch.position) {
+          if (ch.code) e.empCode = ch.code;
+          if (ch.start) e.startDate = ch.start;
+          if (ch.name) e.name = ch.name;
+          if (ch.position) { e.position = ch.position; e.positionGroup = getPositionGroup(ch.position); }
+          if (ch.status === 'active') { e.status = 'active'; delete e.disabledReason; delete e.disabledAt; }
+          if (ch.status === 'resigned') { e.status = 'resigned'; e.disabledReason = e.disabledReason || 'แก้ตามเคส'; e.disabledAt = new Date().toISOString(); }
+          const res = await save('employees', e.id, { ...e });
+          if (res && res.error) { Object.keys(e).forEach(k => delete e[k]); Object.assign(e, before); throw res.error; }
+        }
+        if (ch.branch) { const r = await _moveEmployee(e.id, ch.branch, ch.moveDate, 'ตามเคส: ' + (c ? c.subject : '')); if (r && r.error) throw r.error; }
+      } else if (ch.kind === 'eval_reset') {
+        const t = (DB.trainings || []).find(x => x.id === ch.o.id); if (!t) throw new Error('ไม่พบบันทึกการสอน');
+        const before = t.eval; t.eval = null;
+        const res = await save('trainings', t.id, t); if (res && res.error) { t.eval = before; throw res.error; }
+      } else if (ch.kind === 'training_delete') {
+        DB.trainings = (DB.trainings || []).filter(x => x.id !== ch.o.id); gsDel('trainings', ch.o.id);
+      } else if (ch.kind === 'plan_item_delete') {
+        const p = getCoachingPlan(c.branchId, ch.o.month);
+        _savePlan(c.branchId, ch.o.month, (p.items || []).filter(x => x.id !== ch.o.id));
       }
       done.push(ch);
     } catch (err) { fail.push({ ch, err }); console.error('cfx', err); }
   }
-  if (c && done.length && reply) {
+  if (c && (reply || status) && !fail.length) {
     const now = new Date().toISOString();
-    c.messages = c.messages || [];
-    c.messages.push({ role: 'admin', author: currentUser.name || currentUser.nick || 'Admin', ts: now,
-      content: 'แก้ไขให้แล้ว\n' + done.map(ch => '• ' + _splitNick(ch.e.name).name + ': ' + ch.list.join(' · ')).join('\n') });
-    c.status = 'resolved'; c.updatedAt = now; c.resolvedAt = now; c.resolvedBy = currentUser.name || currentUser.nick || 'Admin';
+    if (reply) { c.messages = c.messages || []; c.messages.push({ role: 'admin', author: currentUser.name || currentUser.nick || 'Admin', ts: now, content: reply }); }
+    if (status && status !== c.status) { c.status = status; if (status === 'resolved') { c.resolvedAt = now; c.resolvedBy = currentUser.name || currentUser.nick || 'Admin'; } }
+    c.updatedAt = now;
     gsSave('cases', c.id, c);
+    _markCasesViewed();
   }
   window._cfx = null;
-  if (fail.length) notify('แก้ไม่สำเร็จ ' + fail.length + ' คน: ' + fail.map(f => _splitNick(f.ch.e.name).name + ' (' + (f.err && f.err.message || 'ไม่ทราบสาเหตุ') + ')').join(', '), 'error');
-  else notify('แก้ข้อมูลพนักงานแล้ว ' + done.length + ' คน');
+  const nm = ch => ch.kind === 'emp' ? _splitNick(ch.e.name).name : ch.label;
+  if (fail.length) notify('ทำไม่สำเร็จ ' + fail.length + ' รายการ: ' + fail.map(f => nm(f.ch) + ' (' + (f.err && f.err.message || 'ไม่ทราบสาเหตุ') + ')').join(', ') + ' · ยังไม่ได้ส่งคำตอบ', 'error');
+  else notify(done.length ? 'ดำเนินการแล้ว ' + done.length + ' รายการ' : 'ส่งคำตอบแล้ว');
   closeModal();
   if (c) setTimeout(() => { openCaseDetail(c.id); refreshCaseBadge(); }, 150);
 }
-
 // ==================== ADMIN USERS MANAGEMENT (Team Management codes) ====================
 // Admin-only page to view / add / edit / delete Team Management user codes.
 // Hardcoded ADMIN_CODES = system defaults (always available, read-only).
