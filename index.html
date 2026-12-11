@@ -24968,11 +24968,17 @@ actions ใช้ได้เท่านี้:
 - ใช้ id ที่มีในข้อมูลเท่านั้น ห้ามแต่ง
 - ระบุคนหรือรายการไม่ได้แน่ชัด หรือเข้าได้หลายรายการ ห้ามเดา: ไม่ต้องใส่ action นั้น แล้วถามสาขาใน reply และ status = in_progress
 - ปีในวันที่เป็น ค.ศ. เสมอ ถ้าสาขาเขียน พ.ศ. ให้ลบ 543
+- startDate ใส่เฉพาะเมื่อสาขาเขียนวันเริ่มงานมาชัดเจนในข้อความ ห้ามใช้วันนี้ (today) หรือวันที่เปิดเคสแทน ถ้าสาขาไม่บอกวันที่ ไม่ต้องใส่ startDate แล้วถามวันเริ่มงานใน reply
 - กลับมาทำงานใหม่พร้อมรหัสใหม่: emp_update เปิดใช้งาน + empCode ใหม่ ถ้ามีพนักงานรหัสใหม่นั้นอยู่แล้วให้ใช้ emp_dup แทน
 - พนักงานย้ายมาสาขานี้: emp_move ไปที่ branchId ของเคส
 - ปัญหาการใช้งาน บั๊ก ข้อเสนอแนะ: ไม่ต้องมี actions ใส่สิ่งที่ต้องทำใน manual และตอบสาขาให้เหมาะ
 - reply: ภาษาไทย สุภาพ สั้น ลงท้ายครับ เขียนเหมือนแอดมินกดดำเนินการตาม actions แล้ว บอกสิ่งที่แก้ให้ หรือถามข้อมูลที่ขาด
 - summary, why, manual เขียนภาษาไทยสั้น ๆ`;
+/* ข้อความจากสาขามีวันที่ไหม (12/12, 12-12-69, 1 ธ.ค., 1 ธันวาคม, 2026-12-01) */
+function _cfxMsgHasDate(c) {
+  const txt = (c.messages || []).filter(m => m.role === 'branch').map(m => m.content || '').join('\n') + '\n' + (c.subject || '');
+  return /\d{1,2}\s*[\/\-.]\s*\d{1,2}(\s*[\/\-.]\s*\d{2,4})?|\d{4}-\d{2}-\d{2}|\d{1,2}\s*(ม\.?ค|ก\.?พ|มี\.?ค|เม\.?ย|พ\.?ค|มิ\.?ย|ก\.?ค|ส\.?ค|ก\.?ย|ต\.?ค|พ\.?ย|ธ\.?ค|มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา)/.test(txt);
+}
 async function _cfxRunAI(caseId, force) {
   const c = (DB.cases || []).find(x => x.id === caseId); if (!c) return;
   const S = window._cfx; if (!S || S.caseId !== caseId) return;
@@ -25013,7 +25019,9 @@ function _cfxUseAI(c, ai) {
         const s = x.set || {};
         if (s.status === 'active' || s.status === 'resigned') p.status = s.status;
         if (s.empCode != null && /^\d{4,8}$/.test(String(s.empCode).trim())) p.code = String(s.empCode).trim();
-        if (_cfxISO(s.startDate)) p.start = s.startDate;
+        /* วันเริ่มงาน: รับเฉพาะเมื่อสาขาเขียนวันที่มาในข้อความ — AI ชอบเดาเป็นวันนี้ (เจอจริง 12 ธ.ค. 69 เคส 5061) */
+        if (_cfxISO(s.startDate) && _cfxMsgHasDate(c)) p.start = s.startDate;
+        if (p.status === 'active' && e.status !== 'active') p.rehire = true;
         if (s.position && CFX_POS.includes(s.position)) p.position = s.position;
         if (s.name && String(s.name).trim().length >= 3) p.name = String(s.name).trim().slice(0, 80);
         if (!Object.keys(p).length) { dropped++; items.splice(items.indexOf(it), 1); }
@@ -27152,6 +27160,18 @@ async function initApp() {
   initPinBoxes();
   // SSO: ลองทันที (สาขา + แอดมิน built-in) ก่อนแสดงหน้า login — กันกระพริบ
   try { trySsoAutoLogin(); } catch (_) {}
+  /* ไม่มี session จาก Hub เลย (หมดอายุ/ไม่เคยเข้าผ่าน Hub/ออกจากระบบที่อื่น) → ส่งไปล็อกอินที่ Hub
+     แล้ว Hub พากลับมาหน้านี้เอง (?return=) — เดิมโชว์หน้า PIN ของ Training ซึ่งรับแค่รหัสในลิสต์ของ Training
+     คนที่ล็อกอินผ่าน Hub ได้ปกติจึงเข้าไม่ได้ · ?local=1 = ใช้หน้าล็อกอินของ Training ตามเดิม
+     กันวน: ส่งไป Hub ได้ครั้งเดียวใน 60 วิ ถ้ายังไม่มี session กลับมาอีก → โชว์หน้าล็อกอินของ Training */
+  if (!currentUser && !_readFabSession() && !/[?&]local=1\b/.test(location.search)) {
+    let last = 0; try { last = +sessionStorage.getItem('tr_hub_redirect_at') || 0; } catch (_) {}
+    if (Date.now() - last > 60 * 1000) {
+      try { sessionStorage.setItem('tr_hub_redirect_at', String(Date.now())); } catch (_) {}
+      location.replace('/fab-operations-hub/?return=' + encodeURIComponent(location.pathname + location.hash));
+      return;
+    }
+  }
   // SSO ไม่สำเร็จ → ค่อยแสดงหน้า login ของ Training
   if (!currentUser) {
     document.body.classList.add('on-login');
