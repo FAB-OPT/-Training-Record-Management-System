@@ -19768,7 +19768,21 @@ function getCoachingPlan(bid, ym) {
 function _planBase(it, t) {
   return t.moduleId === it.moduleId && (!(it.empIds || []).length || (t.traineeIds || []).some(id => it.empIds.includes(id)));
 }
-const _planTieRaw = (it, t) => _planBase(it, t) && (!Array.isArray(it.linked) || it.linked.includes(t.id));
+/* แผนที่มี linked: บันทึกที่เลือกจากแผนนี้นับว่าตรงแผน แม้ตอนสอนเปลี่ยนผู้เรียน (Module ต้องตรง)
+   เดิมบังคับผู้เรียนซ้อนกันด้วย เลือกแผนแล้วเปลี่ยนตัวผู้เรียน → บันทึกหลุดเป็น "สอนนอกแผน" แผนเดิมค้าง "ยังไม่สอน"
+   (เจอจริง 11 ธ.ค. 69 สาขา 5088) */
+const _planTieRaw = (it, t) => Array.isArray(it.linked) ? (it.linked.includes(t.id) && t.moduleId === it.moduleId) : _planBase(it, t);
+/* แผนเปลี่ยนตามการสอนจริงไหม (Module / ผู้เรียน / ผู้สอน) */
+const _planChanged = it => !!(it && (it.moduleIdOrig || Array.isArray(it.empIdsOrig) || it.trainerNameOrig != null));
+function _planOrigLines(it) {
+  const nm = ids => (ids || []).map(id => (getEmployee(id) || {}).name || id).join(', ') || 'ไม่ระบุ';
+  const L = [];
+  if (it.moduleIdOrig) L.push({ k: 'Module', a: ((MODULES[it.moduleIdOrig] || {}).name || it.moduleIdOrig) + ((it.subtopicsOrig || []).length ? ' · ' + it.subtopicsOrig.join(', ') : ''), b: (MODULES[it.moduleId] || {}).name || it.moduleId });
+  if (Array.isArray(it.empIdsOrig)) L.push({ k: 'ผู้เรียน', a: nm(it.empIdsOrig), b: nm(it.empIds) });
+  if (it.trainerNameOrig != null) L.push({ k: 'ผู้สอน', a: it.trainerNameOrig || 'ไม่ระบุ', b: it.trainerName || 'ไม่ระบุ' });
+  return L;
+}
+const _sameIds = (a, b) => { a = a || []; b = b || []; return a.length === b.length && a.every(x => b.includes(x)); };
 const _planTie = (it, t) => {
   if (!_planTieRaw(it, t)) return false;
   if (!it.createdAt) return true;
@@ -19954,11 +19968,11 @@ function renderCoachingPlanPanel(bid) {
         const _ms = _planMatches(bid, ym, it), _tFirst = _ms[0], _eFirst = _ms.find(t => t.eval);
         const _actualHtml = _planActualHtml(bid, ym, it);
         const _subsEff = _planSubsEffective(bid, ym, it);
-        const _origBox = it.moduleIdOrig ? `<div style="padding:8px 10px;border-radius:8px;background:#FEF3C7;color:#92400E;font-size:12px;line-height:1.55">📌 <b>แผนเดิม:</b> ${_escH((MODULES[it.moduleIdOrig] || {}).name || it.moduleIdOrig)}${(it.subtopicsOrig || []).length ? ' · ' + (it.subtopicsOrig || []).map(_escH).join(', ') : ''}<br><b>สอนจริง:</b> ${_escH(m.name || it.moduleId)}${_subsEff.length ? ' · ' + _subsEff.map(_escH).join(', ') : ''}</div>` : (_ms.length && (it.subtopicsOrig || []).length && _subsEff.some(x => !it.subtopicsOrig.includes(x)) ? `<div style="padding:6px 10px;border-radius:8px;background:#F0F9FF;color:#0369A1;font-size:12px;line-height:1.55">📌 <b>แผนเดิมวางหัวข้อ:</b> ${it.subtopicsOrig.map(_escH).join(', ')}</div>` : '');
+        const _origBox = _planChanged(it) ? `<div style="padding:8px 10px;border-radius:8px;background:#FEF3C7;color:#92400E;font-size:12px;line-height:1.55">📌 <b>เปลี่ยนจากแผน</b> (แผนเดิม → สอนจริง)${_planOrigLines(it).map(l => `<br><b>${_escH(l.k)}:</b> ${_escH(l.a)} → <b>${_escH(l.k === 'Module' ? (m.name || it.moduleId) + (_subsEff.length ? ' · ' + _subsEff.join(', ') : '') : l.b)}</b>`).join('')}</div>` : (_ms.length && (it.subtopicsOrig || []).length && _subsEff.some(x => !it.subtopicsOrig.includes(x)) ? `<div style="padding:6px 10px;border-radius:8px;background:#F0F9FF;color:#0369A1;font-size:12px;line-height:1.55">📌 <b>แผนเดิมวางหัวข้อ:</b> ${it.subtopicsOrig.map(_escH).join(', ')}</div>` : '');
         return `<div class="cp-item ${ok ? 'ok' : ''}">
           <div class="cp-item-head">
             <span class="cp-item-name">${_escH(m.name || it.moduleId)}</span>
-            ${it.moduleIdOrig ? `<span class="cp-status-tag" style="background:#FEF3C7;color:#B45309" title="แผนเดิมวางไว้ ${_escH((MODULES[it.moduleId] ? (MODULES[it.moduleIdOrig] || {}).name : '') || it.moduleIdOrig)}">เปลี่ยนจากแผน</span>` : ''}
+            ${_planChanged(it) ? `<span class="cp-status-tag" style="background:#FEF3C7;color:#B45309" title="${_escH(_planOrigLines(it).map(l => l.k + ': ' + l.a + ' → ' + l.b).join(' · '))}">เปลี่ยนจากแผน</span>` : ''}
             ${it.track && TRACKS.find(t => t.key === it.track) ? `<span class="cp-status-tag" style="background:${TRACKS.find(t => t.key === it.track).bg};color:${TRACKS.find(t => t.key === it.track).color}">${TRACKS.find(t => t.key === it.track).label}</span>` : ''}
             ${_subsEff.length ? `<span class="cp-item-sub-count" onclick="_cpShowSubtopics('${it.id}')" title="ดูหัวข้อย่อย">${_subsEff.length} หัวข้อย่อย${_ms.length && !it.moduleIdOrig && _subsEff.filter(x => !(it.subtopicsOrig || it.subtopics || []).includes(x)).length ? ` <b style="color:#0369A1">(+${_subsEff.filter(x => !(it.subtopicsOrig || it.subtopics || []).includes(x)).length} เพิ่มตอนสอน)</b>` : ''}${_planTodoCount(bid, it, ym, 'todo') ? ` · <b style="color:#B91C1C">ยังไม่สอน ${_planTodoCount(bid, it, ym, 'todo')}</b>` : ''}${_planTodoCount(bid, it, ym, 'redo') ? ` · <b style="color:#C2410C">ต้องสอนใหม่ ${_planTodoCount(bid, it, ym, 'redo')}</b>` : ''} 🔍</span>` : ''}
             ${_retroTag(bid, ym, it)}
@@ -20270,7 +20284,7 @@ function _planRetroReason(bid, ym, it) {
   if (!it || !it.createdAt) return '';
   const made = new Date(it.createdAt); if (isNaN(made)) return '';
   const madeTxt = fmtDateTime(it.createdAt);
-  if (it.moduleIdOrig) return '';   // ทำแผนไว้ก่อนแล้ว แค่เปลี่ยน Module ตามที่สอนจริง ไม่ใช่ย้อนหลัง
+  if (_planChanged(it)) return '';   // ทำแผนไว้ก่อนแล้ว แค่เปลี่ยน Module ตามที่สอนจริง ไม่ใช่ย้อนหลัง
   const fromPlan = it.fromPlan || [];
   const t = (DB.trainings || []).filter(x => x.branchId === bid && _ymOf(x.date) === ym && !fromPlan.includes(x.id) && new Date(x.date) < made && _planTie(it, x))
     .sort((p, q) => new Date(p.date) - new Date(q.date))[0];
@@ -20312,6 +20326,7 @@ function _cpShowSubtopics(itemId) {
   const row = (s, right, extra) => `<div style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;${extra || ''}"><span>${_escH(s)}</span><span style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${right}</span></div>`;
   showModal(`หัวข้อย่อย · ${_escH(m.name || it.moduleId)}`, `
     ${it.moduleIdOrig ? `<div style="font-size:12.5px;line-height:1.65;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:#FEF3C7;color:#92400E">📌 <b>เปลี่ยนจากแผน</b><br>วางแผนไว้: <b>${_escH(origModName)}</b>${(it.subtopicsOrig || []).length ? ' · ' + (it.subtopicsOrig || []).map(_escH).join(', ') : ''}<br>สอนจริง: <b>${_escH(m.name || it.moduleId)}</b> · ${eff.length} หัวข้อ</div>` : ''}
+    ${Array.isArray(it.empIdsOrig) || it.trainerNameOrig != null ? `<div style="font-size:12.5px;line-height:1.65;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:#FEF3C7;color:#92400E">📌 <b>เปลี่ยนตอนสอนจริง</b>${_planOrigLines(it).filter(l => l.k !== 'Module').map(l => `<br>${_escH(l.k)}: ${_escH(l.a)} → <b>${_escH(l.b)}</b>`).join('')}</div>` : ''}
     ${taught && !it.moduleIdOrig ? `<div style="font-size:12px;color:var(--text2);margin-bottom:10px;line-height:1.6">วางแผนไว้ <b>${orig.length}</b> ข้อ · สอนจริง <b>${eff.length}</b> ข้อ${added.length ? ` · <b style="color:#0369A1">เพิ่มตอนสอน ${added.length}</b>` : ''}${dropped.length ? ` · <b style="color:#B45309">ไม่ได้สอนตามแผน ${dropped.length}</b>` : ''}</div>` : ''}
     <div style="display:flex;flex-direction:column;gap:8px">
       ${eff.map(s => row(s, (added.includes(s) ? tag('+ เพิ่มตอนสอน', '#E0F2FE', '#0369A1') : '') + ((it.empIds || []).length && stMap[s] ? _subTag(stMap[s]) : ''))).join('') || '<div style="color:var(--text3)">ไม่มีหัวข้อย่อย</div>'}
@@ -20521,6 +20536,8 @@ function openPlanItem(grp, itemId, restricted) {
     if (it0) {
       /* ค่าที่ฟอร์มไม่ได้แก้ (แผนเดิมที่เปลี่ยนตามการสอนจริง ฯลฯ) ต้องไม่หาย */
       if (it.moduleId === moduleId) { if (it.moduleIdOrig) rec.moduleIdOrig = it.moduleIdOrig; if (it.subtopicsOrig) rec.subtopicsOrig = it.subtopicsOrig; }
+      if (Array.isArray(it.empIdsOrig) && _sameIds(it.empIds, empIds)) rec.empIdsOrig = it.empIdsOrig;
+      if (it.trainerNameOrig != null && (it.trainerName || '') === (trainerName || '')) rec.trainerNameOrig = it.trainerNameOrig;
       rec.history = _planHistoryNext(it, rec, who + (isAnyAdminRole() ? ' (Admin ' + _planActor() + ')' : ''), 'แก้ไขแผน');
     } else {
       rec.history = [{ at: now, by: who, src: 'จัดทำแผน', lines: ['จัดทำแผนใหม่'] }];
@@ -21009,19 +21026,36 @@ function _syncPlanFromTraining(t, planVal) {
     const prev = Array.isArray(it.linked) ? it.linked : _planMatches(bid, ym, it).filter(x => x.id !== t.id).map(x => x.id);
     it = Object.assign({}, it, { linked: prev.concat(t.id), fromPlan: (it.fromPlan || []).concat(t.id) }); items[at] = it; linkChanged = true;
   }
-  if (t.moduleId && it.moduleId !== t.moduleId) {
-    /* สอนคนละ Module กับที่วางแผนไว้ → แผนเปลี่ยนตามที่สอนจริง (เก็บ Module/หัวข้อที่วางไว้เดิมไว้โชว์เทียบ) — ถ้ายังมีบันทึกอื่นตรงกับ Module เดิมอยู่ ไม่เปลี่ยน */
-    if (_planMatches(bid, ym, it).some(x => x !== t && x.id !== t.id)) { if (linkChanged) _savePlan(bid, ym, items); return; }
-    const orig = it.moduleIdOrig || it.moduleId;
-    const origSubs = it.moduleIdOrig ? (it.subtopicsOrig || []) : (it.subtopicsOrig || it.subtopics || []);
-    const nxt = Object.assign({}, it, { moduleId: t.moduleId, subtopics: (t.subtopics || []).slice() });
-    if (orig === t.moduleId) { delete nxt.moduleIdOrig; nxt.subtopicsOrig = origSubs; } else { nxt.moduleIdOrig = orig; nxt.subtopicsOrig = origSubs; }
-    if (moduleNeedsTrack(t.moduleId)) nxt.track = t.track || nxt.track || ''; else delete nxt.track;
-    nxt.updatedBy = (currentUser && (currentUser.name || currentUser.nick)) || 'ตามการสอนจริง'; nxt.updatedAt = new Date().toISOString();
-    nxt.history = _planHistoryNext(it, nxt, _planActor(), 'ตามบันทึกการสอนจริง');
-    items[at] = nxt; it = nxt;
-    _savePlan(bid, ym, items);
-    return;
+  /* สอนจริงต่างจากแผน (Module / ผู้เรียน / ผู้สอน) → แผนเปลี่ยนตามที่สอนจริง เก็บของเดิมไว้โชว์ "แผนเดิม → สอนจริง"
+     แผนที่มีบันทึกอื่นผูกอยู่แล้ว (สอนไปแล้ว) ไม่เปลี่ยนตามบันทึกใหม่ */
+  if (_planMatches(bid, ym, it).some(x => x !== t && x.id !== t.id)) {
+    if (t.moduleId && it.moduleId !== t.moduleId) { if (linkChanged) _savePlan(bid, ym, items); return; }
+  } else {
+    const nxt = Object.assign({}, it); let ch = false, modCh = false;
+    const te = (t.traineeIds || []).slice(), pe = it.empIds || [];
+    if (te.length && !_sameIds(te, pe)) {
+      const orig = Array.isArray(it.empIdsOrig) ? it.empIdsOrig : pe.slice();
+      nxt.empIds = te; if (_sameIds(orig, te)) delete nxt.empIdsOrig; else nxt.empIdsOrig = orig; ch = true;
+    }
+    const tn = String(t.trainerName || '').trim(), pn = String(it.trainerName || '').trim();
+    if (tn && tn !== pn) {
+      const orig = it.trainerNameOrig != null ? it.trainerNameOrig : pn;
+      nxt.trainerName = tn; if (orig === tn) delete nxt.trainerNameOrig; else nxt.trainerNameOrig = orig; ch = true;
+    }
+    if (t.moduleId && it.moduleId !== t.moduleId) {
+      const orig = it.moduleIdOrig || it.moduleId;
+      const origSubs = it.moduleIdOrig ? (it.subtopicsOrig || []) : (it.subtopicsOrig || it.subtopics || []);
+      nxt.moduleId = t.moduleId; nxt.subtopics = (t.subtopics || []).slice();
+      if (orig === t.moduleId) { delete nxt.moduleIdOrig; nxt.subtopicsOrig = origSubs; } else { nxt.moduleIdOrig = orig; nxt.subtopicsOrig = origSubs; }
+      if (moduleNeedsTrack(t.moduleId)) nxt.track = t.track || nxt.track || ''; else delete nxt.track;
+      ch = modCh = true;
+    }
+    if (ch) {
+      nxt.updatedBy = (currentUser && (currentUser.name || currentUser.nick)) || 'ตามการสอนจริง'; nxt.updatedAt = new Date().toISOString();
+      nxt.history = _planHistoryNext(it, nxt, _planActor(), 'ตามบันทึกการสอนจริง');
+      items[at] = nxt; it = nxt; linkChanged = true;
+    }
+    if (modCh) { _savePlan(bid, ym, items); return; }
   }
   const ms = _planMatches(bid, ym, it);
   const set = new Set(); (ms.length ? ms : [t]).forEach(x => (x.subtopics || []).forEach(sub => set.add(sub)));
@@ -21602,14 +21636,14 @@ function _planItemDetailListHtml(bid, ym, items) {
     const _redo = _planNeedsRetake(bid, ym, it);
     return `<div style="border:1px solid ${done ? '#BBE5C8' : 'var(--border)'};border-left:5px solid ${kitchen ? '#EF4444' : '#22C55E'};border-radius:14px;padding:16px 18px;background:var(--surface)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
-        <span style="font-weight:800;font-size:19px;line-height:1.35">${_escH((MODULES[it.moduleId] || {}).name || it.moduleId)} ${it.moduleIdOrig ? '<span class="badge" style="background:#FEF3C7;color:#B45309;font-size:12.5px">เปลี่ยนจากแผน</span>' : ''} ${_retroTag(bid, ym, it)}</span>
+        <span style="font-weight:800;font-size:19px;line-height:1.35">${_escH((MODULES[it.moduleId] || {}).name || it.moduleId)} ${_planChanged(it) ? '<span class="badge" style="background:#FEF3C7;color:#B45309;font-size:12.5px">เปลี่ยนจากแผน</span>' : ''} ${_retroTag(bid, ym, it)}</span>
         <span style="font-size:15px;font-weight:800;padding:5px 15px;border-radius:999px;white-space:nowrap;background:${_redo ? '#FEE2E2' : done ? 'var(--green)' : 'var(--surface2)'};color:${_redo ? '#B91C1C' : done ? '#fff' : 'var(--text3)'}">${_redo ? '🔁 ต้องสอนใหม่' : done ? '✓ สอนแล้ว' : 'ยังไม่สอน'}</span>
       </div>
       <div style="font-size:16.5px;color:var(--text2);line-height:1.9">
         📅 สอน <b>${it.planDate ? _escH(fmtDate(it.planDate)) : '—'}</b>${it.evalDate ? ` · 📝 ประเมิน <b>${_escH(fmtDate(it.evalDate))}</b>` : ''}<br>
         ${it.moduleIdOrig ? `📌 แผนเดิมวางไว้ <b>${_escH((MODULES[it.moduleIdOrig] || {}).name || it.moduleIdOrig)}</b>${(it.subtopicsOrig || []).length ? ' (' + (it.subtopicsOrig || []).map(_escH).join(', ') + ')' : ''} · สอนจริงเป็น Module นี้<br>` : ''}
-        👤 ผู้เรียน ${_escH(emp(it.empIds))}<br>
-        🧑‍🏫 ผู้สอน ${_escH(it.trainerName || '—')}
+        👤 ผู้เรียน ${_escH(emp(it.empIds))}${Array.isArray(it.empIdsOrig) ? ` <span style="color:#B45309">(แผนเดิม ${_escH(emp(it.empIdsOrig))})</span>` : ''}<br>
+        🧑‍🏫 ผู้สอน ${_escH(it.trainerName || '—')}${it.trainerNameOrig != null ? ` <span style="color:#B45309">(แผนเดิม ${_escH(it.trainerNameOrig || '—')})</span>` : ''}
         ${_planSubsEffective(bid, ym, it).length ? `<br>🔍 หัวข้อย่อย: ${_escH(_planSubsEffective(bid, ym, it).join(', '))}` : ''}
         ${it.details ? `<br>📋 รายละเอียด: ${_escH(it.details)}` : ''}
         ${it.note ? `<br>📝 ${_escH(it.note)}` : ''}
