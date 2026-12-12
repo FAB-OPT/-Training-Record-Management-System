@@ -6977,6 +6977,14 @@ function closeSidebar() {
 
 let _autoSyncTimer = null;
 
+/* ใช้งานอยู่ไหม: แตะ/พิมพ์/เลื่อน/กลับมาที่แท็บ · ข้อมูลค้าง (ข้ามรอบซิงค์ไป) → แตะครั้งแรกโหลดทันที */
+let _userActAt = Date.now(), _syncStale = false, _lastSyncTickAt = 0, _autoSyncTick = null;
+function _markUserAct() {
+  _userActAt = Date.now();
+  if (_syncStale && _autoSyncTick && Date.now() - _lastSyncTickAt > 60 * 1000) { _syncStale = false; setTimeout(_autoSyncTick, 0); }
+}
+['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(ev => document.addEventListener(ev, _markUserAct, { passive: true, capture: true }));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') _markUserAct(); });
 function startAutoSync() {
   stopAutoSync();
   // ตอนเปิดหน้ามี gsLoad ไปแล้วรอบหนึ่ง ถ้าเพิ่งโหลดเสร็จไม่เกิน 10 วินาที ไม่ต้องโหลดซ้ำ
@@ -6986,16 +6994,20 @@ function startAutoSync() {
     if (currentUser) showPage(currentPage);
     setTimeout(() => { refreshCaseBadge(); _maybeNotifyCaseUpdates(); refreshPlanBadge(); _maybeNotifyPlanUpdates(); _maybeNotifyBranchAck(); }, 1200);
   });
-  // ซิงค์เบื้องหลังทุก 3 นาที (เดิม 30 วินาที ซึ่งถี่เกินไปสำหรับข้อมูลขนาดนี้)
-  _autoSyncTimer = setInterval(async () => {
+  _autoSyncTick = async () => {
     if (document.hidden) return;                 // ไม่ได้เปิดดูอยู่ ไม่ต้องโหลด
     if (document.querySelector('#modal-overlay.open')) return;   // กำลังกรอกฟอร์มอยู่ อย่าเรนเดอร์ทับ
+    /* ไม่มีคนแตะ/พิมพ์เกิน 5 นาที (เปิดหน้าทิ้งไว้) → ข้ามรอบนี้ จดไว้ว่าข้อมูลค้าง กลับมาแตะเมื่อไหร่โหลดให้ทันที */
+    if (Date.now() - _userActAt > 5 * 60 * 1000) { _syncStale = true; return; }
+    _syncStale = false; _lastSyncTickAt = Date.now();
     const before = _dataSig();
     await gsLoadOnce();
-    // เรนเดอร์ใหม่เฉพาะตอนข้อมูลเปลี่ยนจริง — กันหน้ากระพริบและ scroll เด้งทุก 3 นาที
     if (currentUser && _dataSig() !== before) showPage(currentPage);
     setTimeout(refreshCaseBadge, 1200);
-  }, 180000);
+  };
+  /* ซิงค์เบื้องหลังทุก 5 นาที เฉพาะตอนมีคนใช้งานอยู่ (12 ธ.ค. 69: เดิมทุก 3 นาทีแม้เปิดทิ้งไว้
+     โหลดทั้งระบบรอบละ ~2-3 MB = ตัวกิน Egress หลักของ Training) */
+  _autoSyncTimer = setInterval(_autoSyncTick, 300000);
 }
 
 function stopAutoSync() {
