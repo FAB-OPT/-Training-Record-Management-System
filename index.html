@@ -10161,10 +10161,10 @@ function getBranchUpdateHistory(bid) {
 function getLastBranchUpdate(bid) {
   return getBranchUpdateHistory(bid)[0] || null;
 }
-/* ป๊อปอัพเตือนอัพเดทรายชื่อพนักงาน: กำหนดภายในวันที่ 10 ของทุกเดือน
-   - เฉพาะบัญชีสาขา · เดือนนี้ยังไม่มีการอัพเดทเลย (นับ "ยืนยันไม่มีการเปลี่ยนแปลง" ด้วย) จึงเตือน
-   - เตือนเมื่อเข้าระบบ วันละครั้งต่อเครื่อง · เฉพาะวันที่ 1–10 ของเดือน (หลังวันที่ 10 ไม่เตือน)
-   - ต้องรอข้อมูลโหลดเสร็จ (ตารางประวัติอัพเดท) ถึงรู้ว่าเดือนนี้อัพเดทแล้วหรือยัง */
+/* ป๊อปอัพเตือนงานประจำเดือน (แผนการสอน + อัพเดทรายชื่อ): กำหนดภายในวันที่ 10 ของทุกเดือน
+   - เฉพาะบัญชีสาขา · อัพเดทรายชื่อนับ "ยืนยันไม่มีการเปลี่ยนแปลง" ด้วย
+   - เตือนเมื่อเข้าระบบ วันละครั้งต่อเครื่อง · หลังวันที่ 10 ยังเตือนต่อ (สีแดง) จนกว่าจะทำ
+   - ต้องรอข้อมูลโหลดเสร็จ (ตารางประวัติอัพเดท/แผน) ถึงรู้ว่าเดือนนี้ทำแล้วหรือยัง */
 const BU_DEADLINE_DAY = 10;
 let _buRemindDone = false;
 function _bkkParts(d) {
@@ -10174,39 +10174,69 @@ function _bkkParts(d) {
   return { y: +p.year, m: +p.month, d: +p.day };
 }
 function maybeRemindRosterUpdate(tries) {
+  /* ป๊อปอัพงานประจำเดือนของสาขา: ทำแผนการสอน + อัพเดทรายชื่อ (กำหนดภายในวันที่ 10)
+     - แสดงเฉพาะเรื่องที่ยังค้าง · ทำครบแล้วไม่เด้ง
+     - วันที่ 1–10 โทนปกติ · หลังวันที่ 10 เป็นสีแดง "เลยกำหนด" และเด้งต่อจนกว่าจะทำ
+     - วันละครั้งต่อเครื่อง · ไม่ทับหน้าต่างอื่น */
   if (_buRemindDone || !currentUser || currentUser.type !== 'branch' || !_branchUpdatesReady) return;
   const ov = document.getElementById('modal-overlay');
-  if (ov && ov.classList.contains('open')) {          // มีหน้าต่างอื่นเปิดอยู่ — รอสักครู่ ไม่ทับ
+  if (ov && ov.classList.contains('open')) {
     if ((tries || 0) < 6) setTimeout(() => maybeRemindRosterUpdate((tries || 0) + 1), 4000);
     return;
   }
   _buRemindDone = true;
   const bid = getBranchId(); if (!bid) return;
   const now = _bkkParts(), ym = now.y + '-' + String(now.m).padStart(2, '0');
-  const doneThisMonth = getBranchUpdateHistory(bid).some(u => {
-    const q = _bkkParts(new Date(u.at)); return q.y === now.y && q.m === now.m;
-  });
-  if (doneThisMonth || now.d > BU_DEADLINE_DAY) return;
+  const rows = [];
+  if (typeof _coachingReady !== 'undefined' && _coachingReady) {
+    const its = _planAudit(bid, ym).items;
+    const at = its.map(it => it.createdAt).filter(x => x && !isNaN(new Date(x))).sort()[0] || '';
+    rows.push({ k: 'plan', done: its.length > 0, at, label: 'ทำแผนการสอน', go: "closeModal();showPage('coaching-plan')", btn: 'ทำแผน' });
+  }
+  const ru = _firstBranchUpdateIn(bid, ym);
+  rows.push({ k: 'roster', done: !!ru, at: ru, label: 'อัพเดทรายชื่อพนักงาน', go: 'closeModal();openBranchUpdateMenu()', btn: 'อัพเดท' });
+  const todo = rows.filter(r => !r.done);
+  if (!todo.length) return;
   const today = ym + '-' + String(now.d).padStart(2, '0');
   const key = 'opt_bu_remind_' + bid;
   try { if (localStorage.getItem(key) === today) return; localStorage.setItem(key, today); } catch (_) {}
   const monthName = new Date(Date.UTC(now.y, now.m - 1, 15)).toLocaleDateString('th-TH', { month: 'long', timeZone: 'UTC' });
-  const left = BU_DEADLINE_DAY - now.d;
-  const head = left === 0 ? 'วันนี้เป็นวันสุดท้ายของการอัพเดทรายชื่อพนักงาน'
-    : 'ถึงเวลาอัพเดทรายชื่อพนักงานประจำเดือน';
-  const sub = left === 0 ? 'กำหนดคือภายในวันที่ ' + BU_DEADLINE_DAY + ' ของเดือน · วันนี้อัพเดทให้เรียบร้อย'
-    : 'กรุณาอัพเดทภายในวันที่ ' + BU_DEADLINE_DAY + ' ' + monthName + ' (เหลืออีก ' + left + ' วัน)';
+  const late = now.d > BU_DEADLINE_DAY, left = BU_DEADLINE_DAY - now.d;
+  const be = now.y + 543;
+  const head = late ? '⏰ งานเกินกำหนด · ' + monthName + ' ' + String(be).slice(-2)
+    : '🔔 งานประจำเดือน' + monthName + ' ' + be;
+  const due = late ? 'เลยกำหนดวันที่ ' + BU_DEADLINE_DAY + ' มาแล้ว ' + (now.d - BU_DEADLINE_DAY) + ' วัน'
+    : left === 0 ? 'วันนี้วันสุดท้าย · กำหนดภายในวันที่ ' + BU_DEADLINE_DAY
+    : 'กำหนดภายในวันที่ ' + BU_DEADLINE_DAY + ' ' + monthName + ' · เหลืออีก ' + left + ' วัน';
+  const tone = late ? { bg: '#FEE2E2', fg: '#B91C1C' } : left <= 2 ? { bg: '#FEF3C7', fg: '#B45309' } : { bg: 'var(--accent-light)', fg: 'var(--accent)' };
+  const fmtD = iso => new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
   const last = getLastBranchUpdate(bid);
-  const tone = { bg: 'var(--accent-light)', fg: 'var(--accent)', ic: '🔔' };
+  /* บรรทัดรองของแต่ละเรื่อง: ทำแล้ว = เมื่อไหร่/ใคร · ยังค้าง = สถานะ + อัพเดทครั้งก่อน */
+  const sub = r => {
+    if (r.done) return 'ทำแล้ว · ' + (r.k === 'roster' && last ? fmtDateTime(last.at) + (last.by ? ' · ' + _escH(last.by) : '') : r.at ? fmtD(r.at) : '');
+    return (late ? 'ยังไม่ได้ทำ · เลยกำหนด' : 'ยังไม่ได้ทำ') + (r.k === 'roster' && last ? ' · ครั้งล่าสุด ' + fmtD(last.at) : '');
+  };
+  const row = r => r.done
+    ? `<div class="rmd-row rmd-ok"><span class="rmd-ic" style="background:#DCFCE7;color:#15803D">✓</span><div class="rmd-tx"><b>${r.label}</b><small>${sub(r)}</small></div></div>`
+    : `<div class="rmd-row"><span class="rmd-ic" style="background:${tone.bg};color:${tone.fg}">!</span><div class="rmd-tx"><b>${r.label}</b><small style="color:${tone.fg}">${sub(r)}</small></div><button class="btn btn-primary btn-sm rmd-go" onclick="${r.go}">${r.btn} ›</button></div>`;
+  const rosterTodo = rows.some(r => r.k === 'roster' && !r.done);
   showModal(head, `
-    <div style="display:flex;gap:14px;align-items:flex-start">
-      <div style="width:44px;height:44px;border-radius:50%;background:${tone.bg};color:${tone.fg};display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">${tone.ic}</div>
-      <div style="flex:1;min-width:0;font-size:13.5px;color:var(--text2);line-height:1.6">
-        <div style="font-weight:700;color:var(--text);margin-bottom:4px">${sub}</div>
-        เพิ่มพนักงานใหม่ แก้ไขข้อมูล หรือขอย้ายสาขา · ถ้าเดือนนี้ไม่มีอะไรเปลี่ยน ให้กด <b>"ยืนยันไม่มีการเปลี่ยนแปลง"</b> ในเมนูอัพเดท
-        <div style="margin-top:8px;font-size:12px;color:var(--text3)">🕐 ${last ? 'อัพเดทล่าสุด ' + fmtDateTime(last.at) + ' โดย ' + _escH(last.by || '—') : 'ยังไม่เคยอัพเดทข้อมูลพนักงาน'}</div>
-      </div>
-    </div>`, () => { closeModal(); openBranchUpdateMenu(); }, '🔄 อัพเดทตอนนี้', 'ไว้ทีหลัง');
+    <style>.rmd-due{padding:10px 12px;border-radius:12px;font-size:13px;font-weight:700;margin-bottom:12px}
+    .rmd-row{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px}
+    .rmd-ok{background:var(--surface2);border-color:transparent}
+    .rmd-ic{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;flex-shrink:0}
+    .rmd-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;font-size:13.5px;line-height:1.5;color:var(--text)}
+    .rmd-tx small{font-size:12px;line-height:1.5;color:var(--text3)}
+    .rmd-go{min-height:40px;white-space:nowrap;flex-shrink:0;background:var(--accent)!important;color:#fff!important;border:none!important;font-weight:700}
+    .rmd-tip{display:flex;gap:8px;align-items:flex-start;margin-top:4px;padding:10px 12px;border-radius:12px;background:var(--surface2);font-size:12.5px;line-height:1.6;color:var(--text2)}
+    .rmd-tip b{color:var(--text)} .rmd-nw{white-space:nowrap}
+    #modal-overlay .modal-body:has(.rmd-due){padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px))}</style>
+    <div class="rmd-due" style="background:${tone.bg};color:${tone.fg}">${due}</div>
+    ${rows.map(row).join('')}
+    ${rosterTodo ? '<div class="rmd-tip"><span>💡</span><span><b>รายชื่อ:</b> หากไม่มีการเปลี่ยนแปลงในเดือนนี้ กรุณากด <b class="rmd-nw">“ยืนยันไม่มีการเปลี่ยนแปลง”</b></span></div>' : ''}`,
+    null, '', 'ไว้ทีหลัง');
+  /* ไม่มีแถบปุ่มล่าง: แต่ละเรื่องมีปุ่มในแถว · ปิดด้วย ✕ มุมขวาบน */
+  const ft = document.querySelector('#modal-overlay .modal-footer'); if (ft) ft.remove();
 }
 function _buOptRow(icon, iconBg, iconColor, title, desc, onclick) {
   return `<div class="bu-opt-row" style="display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--border);border-radius:12px;cursor:pointer" onclick="${onclick}">
