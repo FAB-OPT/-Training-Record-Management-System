@@ -5986,25 +5986,88 @@ async function _sbAll(sb, table, tweak, max) {
   }
   return { data: out, error: null };
 }
+/* ── สำเนาตารางในเครื่อง + ตัวนับการเปลี่ยนแปลง (ลด Egress · supabase-sync-versions.sql) ──
+   อ่านตัวนับทุกตารางก่อน (ไม่ถึง 1 KB) แล้วโหลดใหม่เฉพาะตารางที่ตัวนับเปลี่ยนจากสำเนาในเครื่อง
+   · ยังไม่รัน SQL (ไม่มีตาราง sync_versions) = โหลดทั้งก้อนแบบเดิม
+   · เชื่อสำเนาเฉพาะตารางที่มีแถวใน sync_versions (มีทริกเกอร์แล้ว) และอายุไม่เกิน 12 ชม.
+   · ปุ่ม "ซิงค์ข้อมูล" = บังคับโหลดใหม่ทั้งหมด
+   อ่านตัวนับก่อนดึงข้อมูลเสมอ → มีคนเขียนระหว่างดึง ตัวนับรอบหน้าจะใหม่กว่า แล้วโหลดซ้ำเอง ไม่ค้างของเก่า */
+const _SBV_MAX_AGE = 12 * 3600 * 1000;
+let _sbForceFull = false;
+let _sbLastStats = null;
+async function _sbVersions(sb) {
+  try {
+    const r = await sb.from('sync_versions').select('tbl,v');
+    if (r.error || !Array.isArray(r.data) || !r.data.length) return null;
+    const m = {}; r.data.forEach(x => { m[x.tbl] = Number(x.v); });
+    return m;
+  } catch (e) { return null; }
+}
+async function _sbCached(table, fetchFn, vers, stats) {
+  const key = 'sbt_' + table;
+  const has = !!vers && Object.prototype.hasOwnProperty.call(vers, table);
+  if (has && !_sbForceFull) {
+    const c = await _optIdbGet(key);
+    if (c && c.v === vers[table] && Date.now() - (c.at || 0) < _SBV_MAX_AGE && 'data' in c) {
+      if (stats) stats.hit.push(table);
+      return { data: c.data, error: null };
+    }
+  }
+  const r = await fetchFn();
+  if (stats) stats.miss.push(table);
+  if (has && r && !r.error) _optIdbSet(key, { v: vers[table], at: Date.now(), data: r.data });
+  return r;
+}
+
+/* ประวัติแชต — ไม่โหลดพร้อมทั้งระบบแล้ว (2,000 ข้อความ เปลี่ยนทุกครั้งที่มีคนคุยกับน้องแฮปปี้)
+   โหลดเฉพาะตอนจะใช้: ก่อนส่งคำถามให้น้องแฮปปี้ และตอนเปิดหน้าประวัติแชต · เว้นอย่างน้อย 10 นาที */
+let _chatLogsAt = 0, _chatLogsP = null;
+function _ensureChatLogs(maxAgeMs) {
+  if (_chatLogsP) return _chatLogsP;
+  if (_chatLogsAt && Date.now() - _chatLogsAt < (maxAgeMs == null ? 600000 : maxAgeMs)) return Promise.resolve(false);
+  _chatLogsP = (async () => {
+    const sb = _initSb(); if (!sb) return false;
+    await sbAuthReady();
+    const vers = await _sbVersions(sb);
+    const r = await _sbCached('chat_logs', () => _sbAll(sb, 'chat_logs', q => q.order('ts', { ascending: false }), 2000), vers, null);
+    if (!r || r.error || !Array.isArray(r.data)) return false;
+    _chatLogsFromSb = true;
+    _chatLogsAt = Date.now();
+    DB.chatLogs = r.data.map(x => {
+      const l = _fromSb('chatLogs', x);
+      l.branchId = l.branchId == null || l.branchId === '-' ? '-' : String(l.branchId);
+      l.err = l.err === true || l.err === 'true';
+      return l;
+    });
+    return true;
+  })().catch(e => { console.warn('chat logs', e); return false; }).finally(() => { _chatLogsP = null; });
+  return _chatLogsP;
+}
+
 async function sbLoadAll() {
   await sbAuthReady();          // รอล็อกอิน Supabase ก่อนแตะตาราง
   const sb = _initSb(); if (!sb) throw new Error('Supabase client not ready');
-  const [emps, trs, qrs, cqs, chs, qms, bos, cat, cse, clg, cpl, trq, bup] = await Promise.all([
-    _sbAll(sb, 'employees'),
-    _sbAll(sb, 'trainings'),
-    _sbAll(sb, 'quiz_results'),
-    _sbAll(sb, 'custom_quiz'),
-    _sbAll(sb, 'course_history'),
-    sb.from('quiz_meta').select('*').eq('id','singleton').maybeSingle(),
-    _sbAll(sb, 'branch_overrides'),
-    _sbAll(sb, 'course_catalog'),
-    _sbAll(sb, 'cases'),
-    // ประวัติแชต — เอาแค่ 2,000 รายการล่าสุดพอ หน้าประวัติโชว์ได้ 80 บทสนทนาอยู่แล้ว
-    _sbAll(sb, 'chat_logs', q => q.order('ts', { ascending: false }), 2000),
-    _sbAll(sb, 'coaching_plans'),
-    _sbAll(sb, 'transfer_requests'),
-    _sbAll(sb, 'branch_updates'),
+  const vers = await _sbVersions(sb);
+  const stats = { hit: [], miss: [], at: Date.now(), versions: !!vers };
+  const T = (t, f) => _sbCached(t, f || (() => _sbAll(sb, t)), vers, stats);
+  const [emps, trs, qrs, cqs, chs, qms, bos, cat, cse, cpl, trq, bup] = await Promise.all([
+    T('employees'),
+    T('trainings'),
+    T('quiz_results'),
+    T('custom_quiz'),
+    T('course_history'),
+    T('quiz_meta', () => sb.from('quiz_meta').select('*').eq('id','singleton').maybeSingle()),
+    T('branch_overrides'),
+    T('course_catalog'),
+    T('cases'),
+    T('coaching_plans'),
+    T('transfer_requests'),
+    T('branch_updates'),
   ]);
+  _sbLastStats = stats;
+  /* ประวัติแชตไม่โหลดพร้อมทั้งระบบแล้ว ดู _ensureChatLogs · ตั้งธงไว้กันของเก่าจาก Sheets มาทับ */
+  _chatLogsFromSb = true;
+  const clg = null;
   /* แผนการสอนประจำเดือน + คำขอย้ายสาขา — ตารางใหม่ (supabase-coaching-plan-transfer.sql)
      ยังไม่ได้รัน SQL = ข้ามเงียบ ๆ แล้วหน้าจอบอกว่ายังไม่เปิดใช้งาน ไม่ให้บันทึกลงที่ไม่มีอยู่ */
   if (cpl && !cpl.error && Array.isArray(cpl.data)) {
@@ -6517,7 +6580,8 @@ async function syncData() {
   if (!btn) return;
   btn.classList.add('syncing');
   btn.textContent = '⟳ กำลังซิงค์...';
-  await gsLoad();
+  _sbForceFull = true;   // ปุ่มนี้ = โหลดใหม่ทั้งหมด ไม่ใช้สำเนาในเครื่อง
+  try { await gsLoad(); } finally { _sbForceFull = false; }
   if (currentUser) showPage(currentPage);
   btn.classList.remove('syncing');
   btn.textContent = '⟳ ซิงค์ข้อมูล';
@@ -8110,6 +8174,7 @@ async function sendChatMessage() {
   if (btn) btn.disabled = true;
   const typing = _renderChatTyping();
   try {
+    await Promise.race([_ensureChatLogs(), new Promise(r => setTimeout(r, 4000))]);
     const res = await gsFetchHedged({
       action: 'chat',
       system: _chatSystemPrompt(),
@@ -25613,6 +25678,7 @@ async function refreshChatLogsOnly() {
     const res = await _sbAll(sb, 'chat_logs', q => q.order('ts', { ascending: false }), 2000);
     if (res.error) throw res.error;
     _chatLogsFromSb = true;
+    _chatLogsAt = Date.now();
     DB.chatLogs = (res.data || []).map(r => {
       const l = _fromSb('chatLogs', r);
       l.branchId = l.branchId == null || l.branchId === '-' ? '-' : String(l.branchId);
@@ -25810,6 +25876,10 @@ function _latTag(msgs, map) {
 function renderAdminChatLogs() {
   if (!isAdminRole()) {
     return '<div style="padding:40px;text-align:center;color:var(--text3)">หน้านี้สำหรับ Admin เท่านั้น</div>';
+  }
+  if (!_chatLogsAt) {
+    _ensureChatLogs().then(ok => { if (ok && currentPage === 'admin-chat-logs') { const el = document.getElementById('main-content'); if (el) el.innerHTML = renderAdminChatLogs(); } });
+    if (!(DB.chatLogs || []).length) return '<div style="padding:40px;text-align:center;color:var(--text3)">กำลังโหลดประวัติแชต…</div>';
   }
   const logs = (DB.chatLogs || []).slice();
   const now = Date.now();
