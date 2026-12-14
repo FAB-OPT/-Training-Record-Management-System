@@ -3411,6 +3411,116 @@ body.admin-user .btn-navy{background:var(--primary)}
   .po-chip { border-radius: 999px; padding: 6px 16px; font-size: 15.5px; font-weight: 800; }
   .po-empty { text-align: center; padding: 60px 20px; color: var(--text3); }
 }
+/* ---- BZM โซน: แผนการสอน (ตารางรายสาขา) + แจ้งเตือน (ตารางสาขา x เรื่อง) · มือถือเป็นรายการ 2 บรรทัด ---- */
+.bz-card { padding: 0 !important; overflow: hidden; }
+.bz-top { display: flex; gap: 8px 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
+.bz-top > div:last-child { margin-bottom: 0 !important; }
+.bz-month { display: flex; align-items: center; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px; }
+.bz-month button { width: 40px; height: 40px; border: 0; border-radius: 9px; background: none; font-size: 19px; cursor: pointer; font-family: inherit; }
+.bz-month button:hover { background: var(--surface2); }
+.bz-month b { min-width: 140px; text-align: center; font-size: 16.5px; }
+.bz-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 14px; }
+.bz-kpi { padding: 14px 18px; border-left: 1px solid var(--border); }
+.bz-kpi:first-child { border-left: 0; }
+.bz-kl { font-size: 14px; color: var(--text3); font-weight: 600; }
+.bz-kv { font-size: 28px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.bz-kv small { font-size: 15px; color: var(--text3); font-weight: 600; }
+.bz-ks { font-size: 13px; color: var(--text3); margin-top: 4px; }
+.bz-kpi.act { background: #EFF6FF; cursor: pointer; }
+.bz-kpi.act .bz-kv { color: #1D4ED8; }
+.bz-kpi.act.on { box-shadow: inset 0 -3px 0 #1D4ED8; }
+.bz-bar { height: 6px; background: var(--surface3); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+.bz-bar > i { display: block; height: 100%; border-radius: 99px; }
+.bz-bc { color: var(--accent); font-weight: 800; }
+.bz-pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 99px; padding: 3px 11px; font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+.bz-red { background: #FEE2E2; color: #B91C1C; } .bz-amber { background: #FEF3C7; color: #92400E; } .bz-green { background: #DCFCE7; color: #15803D; }
+.bz-blue { background: #DBEAFE; color: #1E40AF; } .bz-gray { background: var(--surface2); color: var(--text3); }
+.bz-mut { color: var(--text3); }
+.bz-note { font-size: 14.5px; color: #1E40AF; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 12px; padding: 9px 14px; margin-bottom: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.bz-note button { border: 0; background: none; color: #1D4ED8; font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
+.bz-scroll { overflow-x: auto; }
+.bz-tbl { width: 100%; border-collapse: separate; border-spacing: 0; }
+.bz-tbl th { font-size: 14px; color: var(--text3); font-weight: 800; text-align: left; padding: 12px; border-bottom: 1px solid var(--border); background: var(--surface2); white-space: nowrap; }
+.bz-tbl td { padding: 13px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 16px; }
+.bz-tbl tbody tr:last-child td { border-bottom: 0; }
+.bz-tbl tr.bz-r { cursor: pointer; }
+.bz-tbl tr.bz-r:hover td { background: #FFFAF5; }
+.bz-tbl tr.bz-r.on td { background: #FFF2E8; }
+.bz-tbl tr.bz-x > td { background: #FCFCFC; padding: 14px 18px 10px; text-align: left; }
+.bz-x[hidden], .bz-mx[hidden] { display: none !important; }
+.bz-num { font-variant-numeric: tabular-nums; font-weight: 700; }
+.bz-pg { display: flex; align-items: center; gap: 8px; min-width: 150px; }
+.bz-pg .bz-bar { flex: 1; margin: 0; }
+.bz-ar { font-size: 20px; color: var(--text4); width: 28px; text-align: center; }
+.bz-dh { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.bz-dh .bz-t { font-size: 21px; font-weight: 800; }
+.bz-ack { background: #1D4ED8; color: #fff; border: 0; border-radius: 10px; min-height: 44px; padding: 0 18px; font-family: inherit; font-weight: 800; font-size: 15.5px; cursor: pointer; }
+.bz-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; color: var(--text2); font-size: 15px; margin: 8px 0 10px; }
+.bz-meta b { color: var(--text); }
+.bz-grp { font-size: 14px; font-weight: 800; color: var(--text3); margin: 14px 0 6px; display: flex; align-items: center; gap: 8px; }
+.bz-grp::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.bz-it { border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; overflow: hidden; background: var(--surface); }
+.bz-ir { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 12px; padding: 11px 14px; cursor: pointer; }
+.bz-ir:hover { background: var(--surface2); }
+.bz-ico { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 15px; }
+.bz-ico.done { background: var(--green); color: #fff; }
+.bz-ico.todo { border: 2px solid var(--border2); }
+.bz-ico.redo { background: #FEE2E2; color: #B91C1C; }
+.bz-itt { font-size: 17px; font-weight: 800; line-height: 1.35; }
+.bz-its { font-size: 14.5px; color: var(--text2); margin-top: 2px; line-height: 1.5; }
+.bz-itr { text-align: right; font-size: 14px; color: var(--text2); white-space: nowrap; line-height: 1.55; }
+.bz-ix { display: none; border-top: 1px dashed var(--border); background: #FCFCFC; padding: 9px 14px 11px 56px; font-size: 14.5px; color: var(--text2); line-height: 1.7; }
+.bz-it.open .bz-ix { display: block; }
+.bz-tag { font-size: 12.5px; font-weight: 800; border-radius: 6px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
+.bz-tk { background: #FDEAEA; color: #B91C1C; } .bz-ts { background: #E6F6EC; color: #15803D; }
+.bz-empty { text-align: center; padding: 26px 10px 18px; }
+.bz-mxt th, .bz-mxt td { text-align: center; }
+.bz-mxt th:first-child, .bz-mxt td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.bz-mxt th:first-child { background: var(--surface2); }
+.bz-mxt th { line-height: 1.35; min-width: 84px; }
+.bz-mxt td:first-child { white-space: nowrap; }
+.bz-mxt tr.bz-r.on td:first-child { background: #FFF2E8; }
+.bz-cell { display: inline-block; min-width: 78px; border-radius: 8px; padding: 5px 8px; font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+.bz-cell.c-red { background: #FEE2E2; color: #B91C1C; } .bz-cell.c-amber { background: #FEF3C7; color: #92400E; } .bz-cell.c-blue { background: #DBEAFE; color: #1E40AF; }
+.bz-ok { color: #86EFAC; font-weight: 800; }
+.bz-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13.5px; color: var(--text3); margin: 10px 2px; align-items: center; }
+.bz-legend .bz-cell { min-width: 0; }
+.bz-dl { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; border-radius: 14px; padding: 11px 16px; font-size: 15px; margin-bottom: 14px; line-height: 1.6; }
+.bz-dl.warn { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
+.bz-dl b { font-size: 16px; margin-right: 8px; }
+.bz-fine { padding: 12px 16px !important; margin-top: 14px; font-size: 15px; line-height: 1.7; border-style: dashed !important; }
+.bz-ad > div { padding: 8px 0; border-top: 1px dashed var(--border); font-size: 15px; line-height: 1.6; }
+.bz-ad > div:first-child { border-top: 0; }
+.bz-ad small { display: block; color: var(--text3); font-size: 13.5px; }
+.bz-ad a { color: var(--text2); text-decoration: underline; text-decoration-color: var(--border2); cursor: pointer; }
+.bz-go { margin-top: 8px; min-height: 44px; padding: 0 18px; border: 1px solid var(--border2); background: var(--surface); border-radius: 10px; font-family: inherit; font-weight: 800; font-size: 15px; cursor: pointer; }
+.bz-go:hover { border-color: var(--accent); color: var(--accent); }
+.bz-m { display: none; }
+.bz-mr { padding: 12px 14px; border-top: 1px solid var(--border); cursor: pointer; }
+.bz-m > .bz-mr:first-child { border-top: 0; }
+.bz-mr.on { background: #FFF7F0; }
+.bz-m1 { display: flex; align-items: center; gap: 8px; }
+.bz-m1 .nm { font-weight: 800; font-size: 16.5px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bz-m2 { display: flex; align-items: center; gap: 10px; margin-top: 7px; font-size: 14px; color: var(--text2); flex-wrap: wrap; }
+.bz-m2 .bz-bar { flex: 1; max-width: 110px; min-width: 60px; margin: 0; }
+.bz-m2 b { color: var(--text); }
+.bz-mis { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.bz-mis .bz-cell { min-width: 0; font-size: 13px; padding: 4px 9px; }
+.bz-mx { padding: 6px 14px 14px; background: #FFF7F0; border-top: 1px dashed var(--border); }
+@media (max-width: 899px) {
+  .bz-d { display: none !important; }
+  .bz-m { display: block; }
+  .bz-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bz-kpi:nth-child(3) { border-left: 0; }
+  .bz-kpi:nth-child(n+3) { border-top: 1px solid var(--border); }
+  .bz-kv { font-size: 24px; }
+  .bz-month { width: 100%; justify-content: space-between; }
+  .bz-ir { grid-template-columns: 30px minmax(0, 1fr); }
+  .bz-itr { grid-column: 2; text-align: left; white-space: normal; }
+  .bz-ix { padding-left: 14px; }
+  .bz-dh .bz-t { font-size: 19px; }
+  .bz-ack, .bz-go { width: 100%; }
+}
 /* ---- ติดตามการสอน (BZM): คอลัมน์ตามสถานะ ---- */
 .trk-k { display: none; }
 @media (min-width: 900px) {
@@ -21641,6 +21751,16 @@ function renderAdminPlanOverview() {
   const _redoN = _allItems.filter(x => _planNeedsRetake(x.bid, ym, x.it)).length;
   const _evaluatedN = _allItems.filter(x => _planItemEvaluated(x.bid, ym, x.it)).length;
   const _noPlanBranches = bids.filter(b => !rows.some(r => r.bid === b && r.a.items.length)).length;
+  const _filterBar = `    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+      ${zones.length > 1 ? `<div><div style="font-size:15px;font-weight:600;color:var(--text2);margin-bottom:6px">โซน / BZM</div><select class="form-select" style="min-width:220px;height:50px;font-size:16px" onchange="_planSetFilter('zone', this.value)"><option value="">ทุกโซน</option>${zones.map(z => `<option value="${_escH(z)}"${_planF.zone === z ? ' selected' : ''}>${_escH(z)}</option>`).join('')}</select></div>` : ''}
+      ${allBids.length > 1 ? `<div><div style="font-size:15px;font-weight:600;color:var(--text2);margin-bottom:6px">สาขา</div><div style="min-width:220px">${_mselHTML('plan-branch', zoneBids.slice().sort().map(b => ({ v: b, label: _bName(b) })), { selected: _planF.branch, allChecked: _planF.branch === null, onChange: '_planPickBranch', noneText: 'ทุกสาขา', caption: _planF.branch === null ? 'ทุกสาขา' : !_planF.branch.length ? 'ยังไม่ได้เลือก' : _planF.branch.length === zoneBids.length ? 'ทุกสาขา' : _planF.branch.length === 1 ? _bName(_planF.branch[0]) : 'เลือก ' + _planF.branch.length + ' สาขา' })}</div></div>` : ''}
+      <div><div style="font-size:15px;font-weight:600;color:var(--text2);margin-bottom:6px">วันที่วางแผนสอน ตั้งแต่</div><input type="date" class="form-input" style="height:50px;font-size:16px" value="${_planF.from}" onchange="_planSetFilter('from', this.value)"></div>
+      <div><div style="font-size:15px;font-weight:600;color:var(--text2);margin-bottom:6px">ถึง</div><input type="date" class="form-input" style="height:50px;font-size:16px" value="${_planF.to}" onchange="_planSetFilter('to', this.value)"></div>
+      <button class="btn btn-sm ${_planF.late ? 'btn-accent' : 'btn-outline'}" style="height:50px;font-size:15px" onclick="_planSetFilter('late', ${!_planF.late})">⏰ เฉพาะสาขาที่ล่าช้า</button>
+      ${filtering ? `<button class="btn btn-sm btn-outline" onclick="_planClearFilter()">ล้างตัวกรอง</button>` : ''}
+    </div>`;
+  /* BZM: ตารางรายสาขา กดแถวกางแผนตรงนั้น (มือถือเป็นรายการ 2 บรรทัด) */
+  if (bzm) return _bzPlanPage({ ym, bids, rows, withPlan, allItems: _allItems.length, taughtN: _taughtN, redoN: _redoN, evaluatedN: _evaluatedN, ackBy: needAckByBranch, filterBar: _filterBar });
   const _sumCard = (icon, label, val, sub, color) => `<div class="stat-card" style="border:1px solid var(--border)"><div style="font-size:34px">${icon}</div><div><div class="stat-label" style="font-size:15.5px;color:var(--text3)">${label}</div><div style="font-size:36px;font-weight:800;line-height:1.1;color:${color || 'var(--text)'}">${val}</div>${sub ? `<div style="font-size:14.5px;color:var(--text3);margin-top:3px">${sub}</div>` : ''}</div></div>`;
   const _planLateN = rows.filter(r => r.pp && r.pp.k === 'late').length, _planMissN = rows.filter(r => r.pp && r.pp.k === 'missing').length;
   const offTotal = rows.reduce((n, r) => n + r.a.off.length, 0);
@@ -21710,15 +21830,7 @@ function renderAdminPlanOverview() {
       <button class="btn btn-sm btn-outline" onclick="setPlanMonth(1)">›</button>
     </div>
     ${_poHero}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
-      ${zones.length > 1 ? `<div><div style="font-size:15px;font-weight:600;color:var(--text2);margin-bottom:6px">โซน / BZM</div><select class="form-select" style="min-width:220px;height:50px;font-size:16px" onchange="_planSetFilter('zone', this.value)"><option value="">ทุกโซน</option>${zones.map(z => `<option value="${_escH(z)}"${_planF.zone === z ? ' selected' : ''}>${_escH(z)}</option>`).join('')}</select></div>` : ''}
-      ${allBids.length > 1 ? `<div><div style="font-size:15px;font-weight:600;color:var(--text2);margin-bottom:6px">สาขา</div><div style="min-width:220px">${_mselHTML('plan-branch', zoneBids.slice().sort().map(b => ({ v: b, label: _bName(b) })), { selected: _planF.branch, allChecked: _planF.branch === null, onChange: '_planPickBranch', noneText: 'ทุกสาขา', caption: _planF.branch === null ? 'ทุกสาขา' : !_planF.branch.length ? 'ยังไม่ได้เลือก' : _planF.branch.length === zoneBids.length ? 'ทุกสาขา' : _planF.branch.length === 1 ? _bName(_planF.branch[0]) : 'เลือก ' + _planF.branch.length + ' สาขา' })}</div></div>` : ''}
-      <div><div style="font-size:15px;font-weight:600;color:var(--text2);margin-bottom:6px">วันที่วางแผนสอน ตั้งแต่</div><input type="date" class="form-input" style="height:50px;font-size:16px" value="${_planF.from}" onchange="_planSetFilter('from', this.value)"></div>
-      <div><div style="font-size:15px;font-weight:600;color:var(--text2);margin-bottom:6px">ถึง</div><input type="date" class="form-input" style="height:50px;font-size:16px" value="${_planF.to}" onchange="_planSetFilter('to', this.value)"></div>
-      <button class="btn btn-sm ${_planF.late ? 'btn-accent' : 'btn-outline'}" style="height:50px;font-size:15px" onclick="_planSetFilter('late', ${!_planF.late})">⏰ เฉพาะสาขาที่ล่าช้า</button>
-      ${filtering ? `<button class="btn btn-sm btn-outline" onclick="_planClearFilter()">ล้างตัวกรอง</button>` : ''}
-    </div>
-    ${bzm && _coachingReady ? _planMdHtml(bids, ym) : ''}
+    ${_filterBar}
     ${!_coachingReady ? `<div style="font-size:12.5px;color:#92400E;background:#FEF3C7;border:1px solid #FDE68A;border-radius:8px;padding:8px 12px">ยังไม่ได้เปิดใช้งาน — รันไฟล์ supabase-coaching-plan-transfer.sql ใน Supabase ก่อน</div>` :
     rows.length ? `${_poTabs}${vis.length ? _poRows : '<div style="padding:22px;text-align:center;color:var(--text3);font-size:14px">ไม่มีสาขาในหมวดนี้</div>'}` : '<div style="font-size:13px;color:var(--text3)">' + (filtering ? 'ไม่พบสาขาตามตัวกรองที่เลือก' : 'เดือนนี้ยังไม่มีทั้งแผนและบันทึกการสอน') + '</div>'}
   </div>`;
@@ -26203,6 +26315,195 @@ function _bzmAlertStrip() {
   </div>`;
 }
 function _openPlanAuditNow(bid) { _planMonth = _ymNow(); openPlanAudit(bid); }
+
+/* ===== BZM โซน: แผนการสอน (ตารางรายสาขา กดแถวกางแผนตรงนั้น) + แจ้งเตือน (ตารางสาขา x เรื่อง) =====
+   จอคอมเป็นตาราง · มือถือเป็นรายการ 2 บรรทัด · รายละเอียดวาดไว้แล้วซ่อน กดแล้วสลับโชว์ ไม่ต้องวาดทั้งหน้าใหม่ */
+let _bzOpen = '';   // สาขาที่กางแผนอยู่ในหน้าแผนการสอนในโซน (คงไว้ตอนวาดหน้าใหม่ เช่น หลังกดรับทราบ)
+const _bzNm = bid => String((BRANCH_MASTER[bid] || {}).name || bid).replace(bid + ' ', '');
+function _bzPunct(p, what) {
+  if (!p) return '<span class="bz-mut">—</span>';
+  if (p.k === 'ok') return '<span class="bz-pill bz-green">✓ ทันกำหนด</span>';
+  if (p.k === 'late') return `<span class="bz-pill bz-amber">⏰ ล่าช้า ${p.days} วัน</span>`;
+  if (p.k === 'missing') return `<span class="bz-pill bz-red">✕ ${p.past ? 'ไม่ได้' + what : 'ยังไม่' + what + ' · เลย ' + p.days + ' วัน'}</span>`;
+  return `<span class="bz-pill bz-gray">รอ · ${p.left ? 'เหลือ ' + p.left + ' วัน' : 'วันนี้วันสุดท้าย'}</span>`;
+}
+const _bzBar = (n, of) => `<div class="bz-bar"><i style="width:${of ? Math.round(n / of * 100) : 0}%;background:${of && n >= of ? 'var(--green)' : 'var(--accent)'}"></i></div>`;
+/* กดแถว: สลับกาง/หุบรายละเอียดที่อยู่แถวถัดไป */
+function _bzTog(el, key) {
+  const on = !el.classList.contains('on');
+  el.classList.toggle('on', on);
+  const x = el.nextElementSibling;
+  if (x && (x.classList.contains('bz-x') || x.classList.contains('bz-mx'))) x.hidden = !on;
+  const ar = el.querySelector('.bz-ar'); if (ar) ar.textContent = on ? '▾' : '›';
+  if (key !== undefined) _bzOpen = on ? key : '';
+}
+function _bzPlanRow(bid, ym, ackBy) {
+  const a = _planAudit(bid, ym), items = a.items;
+  const k = items.filter(it => _planGroup(it.moduleId) === 'kitchen'), s = items.filter(it => _planGroup(it.moduleId) === 'service');
+  const dn = arr => arr.filter(it => _planItemDone(bid, ym, it)).length;
+  const mr = _planMadeRange(items);
+  const pp = items.length && !mr ? null : _punctOf(ym, mr ? mr.first : '');
+  return { bid, nm: _bzNm(bid), items, k: k.length, kd: dn(k), s: s.length, sd: dn(s), done: items.length - a.notYet.length, pp, mr, ack: ackBy[bid] || 0 };
+}
+/* แผนที่เหมือนกันทุกอย่างยกเว้นผู้เรียน (Module · วันสอน · วันประเมิน · ผู้สอน · หัวข้อ · สถานะ) รวมเป็นแถวเดียว
+   แผนที่ถูกแก้จากแผนเดิมไม่รวม เพราะแต่ละข้อมีประวัติของตัวเอง */
+function _bzMergeItems(bid, ym, items) {
+  const out = [], by = {};
+  items.slice().sort((x, y) => String(x.planDate || '').localeCompare(String(y.planDate || ''))).forEach(it => {
+    const done = _planItemDone(bid, ym, it), redo = done && _planNeedsRetake(bid, ym, it), subs = _planSubsEffective(bid, ym, it);
+    const key = JSON.stringify([it.moduleId, it.planDate || '', it.evalDate || '', it.trainerName || '', subs, it.details || '', it.note || '', done, redo]);
+    if (!_planChanged(it) && by[key]) { by[key].its.push(it); return; }
+    const g = { it, its: [it], done, redo, subs };
+    if (!_planChanged(it)) by[key] = g;
+    out.push(g);
+  });
+  return out;
+}
+function _bzItemHtml(bid, ym, g) {
+  const it = g.it, n = g.its.length, kitchen = _planGroup(it.moduleId) === 'kitchen';
+  const ppl = ids => (ids || []).map(id => (getEmployee(id) || {}).name || id);
+  const names = [...new Set(g.its.flatMap(x => ppl(x.empIds)))];
+  const made = g.its.slice().sort((x, y) => String(x.createdAt || '').localeCompare(String(y.createdAt || '')))[0];
+  const ico = g.redo ? '<span class="bz-ico redo">↻</span>' : g.done ? '<span class="bz-ico done">✓</span>' : '<span class="bz-ico todo"></span>';
+  const more = [];
+  if (it.moduleIdOrig) more.push(`📌 แผนเดิมวางไว้ <b>${_escH((MODULES[it.moduleIdOrig] || {}).name || it.moduleIdOrig)}</b>${(it.subtopicsOrig || []).length ? ' (' + it.subtopicsOrig.map(_escH).join(', ') + ')' : ''} · สอนจริงเป็น Module นี้`);
+  if (Array.isArray(it.empIdsOrig)) more.push(`👤 ผู้เรียนแผนเดิม ${_escH(ppl(it.empIdsOrig).join(', ') || '—')}`);
+  if (it.trainerNameOrig != null) more.push(`🧑‍🏫 ผู้สอนแผนเดิม ${_escH(it.trainerNameOrig || '—')}`);
+  if (it.details) more.push('📋 ' + _escH(it.details));
+  if (it.note) more.push('📝 ' + _escH(it.note));
+  if (n > 1) more.push(`รวม ${n} แผนที่เหมือนกัน (ต่างกันแค่ผู้เรียน)`);
+  if (made && (made.createdBy || made.createdAt)) more.push(`<span class="bz-mut">🧑‍💼 จัดทำ${made.createdBy ? 'โดย ' + _escH(made.createdBy) : ''}${made.createdAt ? ' เมื่อ ' + _escH(fmtDateTime(made.createdAt)) : ''}${made.updatedAt && made.createdAt && Math.abs(new Date(made.updatedAt) - new Date(made.createdAt)) > 60000 ? ' · แก้ล่าสุด ' + _escH(fmtDateTime(made.updatedAt)) + (made.updatedBy ? ' โดย ' + _escH(made.updatedBy) : '') : ''}</span>`);
+  return `<div class="bz-it"><div class="bz-ir" onclick="this.parentNode.classList.toggle('open')">${ico}
+      <div><div class="bz-itt">${_escH((MODULES[it.moduleId] || {}).name || it.moduleId)}<span class="bz-tag ${kitchen ? 'bz-tk' : 'bz-ts'}">${kitchen ? 'ครัว' : 'บริการ'}</span>${g.redo ? ' <span class="bz-pill bz-red">🔁 ต้องสอนใหม่</span>' : ''}${_planChanged(it) ? ' <span class="bz-pill bz-amber">เปลี่ยนจากแผน</span>' : ''} ${_retroTag(bid, ym, it)}</div>
+        ${g.subs.length ? `<div class="bz-its">${g.subs.map(_escH).join(' · ')}</div>` : ''}
+        <div class="bz-its">ผู้เรียน <b>${_escH(names.join(', ') || '—')}</b>${names.length > 1 ? ` (${names.length} คน)` : ''} · ผู้สอน ${_escH(it.trainerName || '—')}</div></div>
+      <div class="bz-itr">สอน <b>${it.planDate ? _escH(fmtDate(it.planDate)) : '—'}</b>${it.evalDate ? `<br>ประเมิน <b>${_escH(fmtDate(it.evalDate))}</b>` : ''}</div></div>
+    <div class="bz-ix">${more.length ? more.join('<br>') : '<span class="bz-mut">ไม่มีรายละเอียดเพิ่ม</span>'}</div></div>`;
+}
+function _bzPlanDetail(r, ym) {
+  const head = `<div class="bz-dh"><span class="bz-bc bz-t">${r.bid}</span><b class="bz-t">${_escH(r.nm)}</b><span style="flex:1"></span>${r.ack
+    ? `<button type="button" class="bz-ack" onclick="event.stopPropagation();_ackBranchPlan('${r.bid}')">✅ รับทราบ ${r.ack} แผน</button>`
+    : r.items.length ? '<span class="bz-pill bz-green">✓ รับทราบแล้ว</span>' : ''}</div>`;
+  if (!r.items.length) return head + `<div class="bz-empty"><div style="font-size:40px">📭</div><div style="font-size:18px;font-weight:800;margin:6px 0 8px">สาขานี้ยังไม่วางแผนเดือนนี้</div>${_bzPunct(r.pp, 'ทำแผน')}</div>`;
+  const gs = _bzMergeItems(r.bid, ym, r.items);
+  const todo = gs.filter(g => !g.done || g.redo), done = gs.filter(g => g.done && !g.redo);
+  const mr = r.mr;
+  return head + `<div class="bz-meta">${_bzPunct(r.pp, 'ทำแผน')}<span>ครัว <b>${r.k ? r.kd + '/' + r.k : '—'}</b></span><span>บริการ <b>${r.s ? r.sd + '/' + r.s : '—'}</b></span>${mr ? `<span>จัดทำ <b>${_escH(fmtDateTime(mr.first))}</b>${fmtDateTime(mr.last) !== fmtDateTime(mr.first) ? ' · ล่าสุด ' + _escH(fmtDateTime(mr.last)) : ''}</span>` : ''}</div>
+    ${todo.length ? `<div class="bz-grp">ยังไม่สอน (${todo.length})</div>${todo.map(g => _bzItemHtml(r.bid, ym, g)).join('')}` : ''}
+    ${done.length ? `<div class="bz-grp">สอนแล้ว (${done.length})</div>${done.map(g => _bzItemHtml(r.bid, ym, g)).join('')}` : ''}`;
+}
+/* หน้า "แผนการสอนงานในโซน" ของ BZM */
+function _bzPlanPage(o) {
+  const { ym, bids, rows, withPlan, allItems, taughtN, redoN, evaluatedN, ackBy, filterBar } = o;
+  const ackOnly = _planTab === 'ack';
+  const R = rows.map(x => _bzPlanRow(x.bid, ym, ackBy));
+  const rank = r => !r.items.length ? 0 : _isLatePunct(r.pp) ? 1 : r.ack ? 2 : 3;
+  R.sort((x, y) => rank(x) - rank(y) || x.bid.localeCompare(y.bid));
+  const vis = ackOnly ? R.filter(r => r.ack) : R;
+  const ackN = R.reduce((n, r) => n + r.ack, 0), ackB = R.filter(r => r.ack).length;
+  const kpi = `<div class="card bz-card bz-kpis">
+    <div class="bz-kpi"><div class="bz-kl">สาขาที่วางแผนแล้ว</div><div class="bz-kv">${withPlan}<small>/${bids.length} สาขา</small></div>${_bzBar(withPlan, bids.length)}</div>
+    <div class="bz-kpi"><div class="bz-kl">สอนแล้วตามแผน</div><div class="bz-kv">${taughtN}<small>/${allItems} แผน</small></div>${_bzBar(taughtN, allItems)}${redoN ? `<div class="bz-ks" style="color:#B91C1C">🔁 ต้องสอนใหม่ ${redoN}</div>` : ''}</div>
+    <div class="bz-kpi"><div class="bz-kl">ประเมินแล้ว</div><div class="bz-kv">${evaluatedN}<small>/${taughtN} ที่สอน</small></div>${_bzBar(evaluatedN, taughtN)}</div>
+    <div class="bz-kpi act${ackOnly ? ' on' : ''}" role="button" onclick="_planSetTab('${ackOnly ? 'all' : 'ack'}')"><div class="bz-kl">รอคุณรับทราบ</div><div class="bz-kv">${ackN}<small> แผน · ${ackB} สาขา</small></div><div class="bz-ks">${ackOnly ? 'แสดงเฉพาะสาขาที่รอ · กดอีกครั้งเพื่อดูทั้งหมด' : 'กดเพื่อดูเฉพาะสาขาที่รอ'}</div></div></div>`;
+  const open = r => _bzOpen === r.bid;
+  const desk = `<div class="card bz-card bz-scroll bz-d"><table class="bz-tbl"><thead><tr><th>สาขา</th><th>ส่งแผน</th><th>ครัว</th><th>บริการ</th><th>สอนแล้ว</th><th>รอรับทราบ</th><th>จัดทำ</th><th></th></tr></thead><tbody>${vis.map(r => `
+    <tr class="bz-r${open(r) ? ' on' : ''}" data-bid="${r.bid}" onclick="_bzTog(this,'${r.bid}')">
+      <td><span class="bz-bc">${r.bid}</span> <b>${_escH(r.nm)}</b></td>
+      <td>${_bzPunct(r.pp, 'ทำแผน')}</td>
+      <td class="bz-num">${r.k ? r.kd + '/' + r.k : '<span class="bz-mut">—</span>'}</td><td class="bz-num">${r.s ? r.sd + '/' + r.s : '<span class="bz-mut">—</span>'}</td>
+      <td>${r.items.length ? `<div class="bz-pg">${_bzBar(r.done, r.items.length)}<span class="bz-num">${r.done}/${r.items.length}</span></div>` : '<span class="bz-mut">—</span>'}</td>
+      <td>${r.ack ? `<span class="bz-pill bz-blue">${r.ack} แผน</span>` : r.items.length ? '<span class="bz-mut">✓</span>' : ''}</td>
+      <td class="bz-mut" style="font-size:14px;white-space:nowrap">${r.mr ? _escH(fmtDateTime(r.mr.first)) : '—'}</td><td class="bz-ar">${open(r) ? '▾' : '›'}</td></tr>
+    <tr class="bz-x"${open(r) ? '' : ' hidden'}><td colspan="8">${_bzPlanDetail(r, ym)}</td></tr>`).join('')}</tbody></table></div>`;
+  const mob = `<div class="card bz-card bz-m">${vis.map(r => {
+    const st = !r.items.length ? `<span class="bz-pill bz-red">${r.pp && r.pp.k === 'missing' ? (r.pp.past ? 'ไม่ได้ทำแผน' : 'ยังไม่ทำแผน · เลย ' + r.pp.days + ' วัน') : 'ยังไม่ทำแผน'}</span>`
+      : _isLatePunct(r.pp) ? `<span class="bz-pill bz-amber">ส่งช้า ${r.pp.days} วัน</span>` : r.ack ? `<span class="bz-pill bz-blue">รอรับทราบ ${r.ack}</span>` : '<span class="bz-pill bz-green">✓</span>';
+    return `<div class="bz-mr${open(r) ? ' on' : ''}" data-bid="${r.bid}" onclick="_bzTog(this,'${r.bid}')">
+        <div class="bz-m1"><span class="bz-bc">${r.bid}</span><span class="nm">${_escH(r.nm)}</span>${st}<span class="bz-ar">${open(r) ? '▾' : '›'}</span></div>
+        ${r.items.length ? `<div class="bz-m2">${_bzBar(r.done, r.items.length)}<span>สอนแล้ว <b>${r.done}/${r.items.length}</b></span><span>ครัว ${r.k ? r.kd + '/' + r.k : '—'} · บริการ ${r.s ? r.sd + '/' + r.s : '—'}</span></div>` : ''}
+      </div><div class="bz-mx"${open(r) ? '' : ' hidden'}>${_bzPlanDetail(r, ym)}</div>`;
+  }).join('')}</div>`;
+  return `<div class="bz-top"><div class="bz-month"><button type="button" onclick="setPlanMonth(-1)" aria-label="เดือนก่อน">‹</button><b>${_ymLabel(ym)}</b><button type="button" onclick="setPlanMonth(1)" aria-label="เดือนถัดไป">›</button></div>${filterBar}</div>
+    ${!_coachingReady ? `<div style="font-size:12.5px;color:#92400E;background:#FEF3C7;border:1px solid #FDE68A;border-radius:8px;padding:8px 12px">ยังไม่ได้เปิดใช้งาน — รันไฟล์ supabase-coaching-plan-transfer.sql ใน Supabase ก่อน</div>` : `${kpi}
+    ${ackOnly ? `<div class="bz-note">🔔 แสดงเฉพาะสาขาที่มีแผนรอคุณรับทราบ <button type="button" onclick="_planSetTab('all')">แสดงทุกสาขา</button></div>` : ''}
+    ${vis.length ? desk + mob : `<div class="card" style="text-align:center;color:var(--text3);padding:26px">${ackOnly ? '✓ รับทราบครบทุกสาขาแล้ว' : 'ไม่พบสาขาตามตัวกรองที่เลือก'}</div>`}`}`;
+}
+/* จากหน้าแจ้งเตือน → เปิดแผนของสาขานั้นในหน้าแผนการสอนในโซน (กางไว้ให้เลย) */
+function _bzGoPlan(bid) {
+  _bzOpen = bid; _planMonth = _ymNow(); _planTab = 'all';
+  _planF = { zone: '', branch: null, from: '', to: '', late: false };
+  showPage('admin-plan-overview');
+  setTimeout(() => {
+    const el = [...document.querySelectorAll(`.bz-r[data-bid="${bid}"], .bz-mr[data-bid="${bid}"]`)].find(e => e.offsetParent);
+    if (el) el.scrollIntoView({ block: 'center' });
+  }, 60);
+}
+/* หน้า "แจ้งเตือนในโซน" ของ BZM: แถว = สาขา · คอลัมน์ = เรื่องที่ต้องตาม */
+function _bzAlertsPage(o) {
+  const { ACCESS, z, overdueEval, failedQuiz, newUntrained, inactiveBranches, now, DAY } = o;
+  const T = [];
+  if (_branchUpdatesReady) T.push(['roster', '👥', 'รายชื่อ<br>พนักงาน', 'รายชื่อ']);
+  if (_coachingReady) T.push(['plan', '📅', 'แผน<br>การสอน', 'แผน'], ['off', '⚠️', 'สอน<br>นอกแผน', 'นอกแผน']);
+  T.push(['eval', '⏰', 'รอประเมิน<br>&gt; 7 วัน', 'รอประเมิน'], ['quiz', '📝', 'สอบ<br>ไม่ผ่าน', 'สอบไม่ผ่าน'], ['newb', '👶', 'พนักงานใหม่<br>ยังไม่ได้สอน', 'พนักงานใหม่'], ['idle', '😴', 'ไม่มีการสอน<br>&gt; 30 วัน', 'ไม่มีการสอน']);
+  const TL = Object.fromEntries(T.map(t => [t[0], t]));
+  const iss = {}, add = (bid, x) => (iss[bid] = iss[bid] || []).push(x);
+  const mod = id => (MODULES[id] || {}).name || id;
+  const ppl = t => (t.traineeIds || []).map(id => (getEmployee(id) || {}).name).filter(Boolean).join(', ');
+  const pIss = (t, p, what, m) => p.k === 'missing' ? { t, sev: 'red', w: (p.past ? 'ไม่ได้' : 'ยังไม่') + what, m, d: p.past ? 'ไม่ได้ส่ง' : 'เลย ' + p.days + ' วัน' }
+    : p.k === 'late' ? { t, sev: 'amber', w: what + 'ล่าช้า', m, d: 'ช้า ' + p.days + ' วัน' }
+    : { t, sev: 'blue', w: 'ยังไม่' + what, m, d: p.left ? 'เหลือ ' + p.left + ' วัน' : 'วันนี้วันสุดท้าย' };
+  if (_branchUpdatesReady) z.roster.forEach(r => add(r.bid, pIss('roster', r.pu, 'อัพเดทรายชื่อพนักงาน',
+    r.last ? 'อัพเดทล่าสุด ' + fmtDateTime(r.last.at) + (r.last.by ? ' · ' + r.last.by : '') : 'ยังไม่เคยอัพเดท')));
+  if (_coachingReady) {
+    z.plan.forEach(r => { const mr = _planMadeRange(getCoachingPlan(r.bid, z.ym).items); add(r.bid, pIss('plan', r.pp, 'ทำแผนการสอน', mr ? 'จัดทำ ' + fmtDateTime(mr.first) : '')); });
+    z.off.forEach(r => add(r.bid, { t: 'off', sev: 'amber', w: `สอนนอกแผน ${r.off.length} ครั้ง`, d: r.off.length + ' ครั้ง',
+      lines: r.off.slice(0, 5).map(x => ({ id: x.t.id, txt: fmtDate(x.t.date) + ' · ' + mod(x.t.moduleId) + ' · ' + x.why })), more: r.off.length - 5 }));
+  }
+  const byB = list => list.reduce((m, x) => ((m[x.bid] = m[x.bid] || []).push(x.v), m), {});
+  Object.entries(byB(overdueEval.map(t => ({ bid: t.branchId, v: t })))).forEach(([bid, ts]) => {
+    const days = Math.floor((now - new Date(ts[0].date || 0).getTime()) / DAY);
+    add(bid, { t: 'eval', sev: 'amber', w: `รอประเมิน ${ts.length} การสอน`, d: 'นานสุด ' + days + ' วัน',
+      lines: ts.slice(0, 5).map(t => ({ id: t.id, txt: fmtDate(t.date) + ' · ' + mod(t.moduleId) + (ppl(t) ? ' · ' + ppl(t) : '') })), more: ts.length - 5 });
+  });
+  Object.entries(byB(failedQuiz.map(t => ({ bid: t.branchId, v: t })))).forEach(([bid, ts]) => add(bid, { t: 'quiz', sev: 'red', w: `สอบไม่ผ่านครบจำนวนครั้ง ${ts.length} การสอน`, d: ts.length + ' การสอน',
+    lines: ts.slice(0, 5).map(t => ({ id: t.id, txt: mod(t.moduleId) + (ppl(t) ? ' · ' + ppl(t) : '') })), more: ts.length - 5 }));
+  Object.entries(byB(newUntrained.map(x => ({ bid: x.branchId, v: x })))).forEach(([bid, xs]) => add(bid, { t: 'newb', sev: 'blue', w: `พนักงานใหม่ยังไม่ได้สอน ${xs.length} คน`, d: xs.length + ' คน',
+    m: xs.slice(0, 5).map(x => x.emp.name + (x.emp.position ? ' (' + x.emp.position + ')' : '') + ' · เริ่มงาน ' + x.days + ' วัน').join(' · ') + (xs.length > 5 ? ' …' : '') }));
+  inactiveBranches.forEach(x => add(x.bid, { t: 'idle', sev: 'amber', w: `ไม่มีการสอนมา ${x.daysSince} วัน`, d: 'เงียบ ' + x.daysSince + ' วัน' }));
+  const RK = { red: 0, amber: 1, blue: 2 };
+  const order = T.map(t => t[0]);
+  const worst = l => Math.min(...l.map(x => RK[x.sev]));
+  const all = [...ACCESS].filter(b => BRANCH_MASTER[b]).sort();
+  all.forEach(b => { if (iss[b]) iss[b].sort((x, y) => order.indexOf(x.t) - order.indexOf(y.t)); });
+  const hot = all.filter(b => iss[b]).sort((x, y) => worst(iss[x]) - worst(iss[y]) || iss[y].length - iss[x].length || x.localeCompare(y));
+  const fine = all.filter(b => !iss[b]);
+  const ymL = _ymLabel(z.ym);
+  const det = bid => `<div class="bz-ad">${iss[bid].map(x => `<div>${TL[x.t][1]} <b>${_escH(x.w)}</b> <span class="bz-cell c-${x.sev}" style="min-width:0">${_escH(x.d)}</span>${x.m ? `<small>${_escH(x.m)}</small>` : ''}${(x.lines || []).map(l => `<small><a onclick="event.stopPropagation();viewTraining('${_escH(l.id)}')">${_escH(l.txt)}</a></small>`).join('')}${x.more > 0 ? `<small>…และอีก ${x.more} รายการ</small>` : ''}</div>`).join('')}</div>
+    <button type="button" class="bz-go" onclick="event.stopPropagation();_bzGoPlan('${bid}')">เปิดแผนของสาขานี้ ›</button>`;
+  /* แถบกำหนดส่งวันที่ 10: โชว์เมื่อยังมีสาขาค้างรายชื่อ/แผน */
+  const notR = z.roster.filter(r => r.pu.k !== 'late').length, lateR = z.roster.filter(r => r.pu.k === 'late').length;
+  const notP = z.plan.filter(r => r.pp.k !== 'late').length, lateP = z.plan.filter(r => r.pp.k === 'late').length;
+  const today = _bkkParts(), past = today.d > BU_DEADLINE_DAY;
+  const dlBar = (notR + lateR + notP + lateP) ? `<div class="bz-dl${past ? '' : ' warn'}"><b>${past ? `⏰ เลยกำหนดส่ง ${ymL} มา ${today.d - BU_DEADLINE_DAY} วัน` : `📅 กำหนดส่ง ${ymL} · ${today.d === BU_DEADLINE_DAY ? 'วันนี้วันสุดท้าย' : 'เหลือ ' + (BU_DEADLINE_DAY - today.d) + ' วัน'}`}</b>รายชื่อพนักงานและแผนการสอนต้องส่งภายในวันที่ ${BU_DEADLINE_DAY}${notR ? ` · ยังไม่ส่งรายชื่อ ${notR} สาขา` : ''}${lateR ? ` · ส่งรายชื่อช้า ${lateR} สาขา` : ''}${notP ? ` · ยังไม่ทำแผน ${notP} สาขา` : ''}${lateP ? ` · ทำแผนช้า ${lateP} สาขา` : ''}</div>` : '';
+  const fineLine = fine.length ? `<div class="card bz-fine"><b style="color:var(--green)">✓ ไม่มีเรื่องค้าง ${fine.length} สาขา:</b> ${fine.map(b => `<span class="bz-bc">${b}</span> ${_escH(_bzNm(b))}`).join(' · ')}</div>` : '';
+  const cell = (bid, t) => { const x = (iss[bid] || []).find(i => i.t === t); return x ? `<span class="bz-cell c-${x.sev}" title="${_escH(x.w + (x.m ? ' · ' + x.m : ''))}">${_escH(x.d)}</span>` : '<span class="bz-ok">✓</span>'; };
+  const desk = `<div class="card bz-card bz-scroll bz-d"><table class="bz-tbl bz-mxt"><thead><tr><th>สาขา</th>${T.map(t => `<th data-t="${t[0]}">${t[1]}<br>${t[2]}</th>`).join('')}<th>รวม</th><th></th></tr></thead><tbody>${hot.concat(fine).map(b => iss[b]
+    ? `<tr class="bz-r" data-bid="${b}" onclick="_bzTog(this)"><td><span class="bz-bc">${b}</span> <b>${_escH(_bzNm(b))}</b></td>${T.map(t => `<td data-t="${t[0]}">${cell(b, t[0])}</td>`).join('')}<td class="bz-num">${iss[b].length}</td><td class="bz-ar">›</td></tr>
+       <tr class="bz-x" hidden><td colspan="${T.length + 3}">${det(b)}</td></tr>`
+    : `<tr data-bid="${b}"><td><span class="bz-bc">${b}</span> <b>${_escH(_bzNm(b))}</b></td>${T.map(t => `<td data-t="${t[0]}">${cell(b, t[0])}</td>`).join('')}<td></td><td></td></tr>`).join('')}</tbody></table></div>
+    <div class="bz-legend bz-d"><span><span class="bz-cell c-red">แดง</span> เลยกำหนด / ต้องแก้</span><span><span class="bz-cell c-amber">เหลือง</span> ล่าช้า / รอนาน</span><span><span class="bz-cell c-blue">ฟ้า</span> เฝ้าดู</span><span><span class="bz-ok">✓</span> ไม่มีเรื่อง</span><span>· กดแถวเพื่อดูรายละเอียด</span></div>`;
+  const mob = hot.length ? `<div class="card bz-card bz-m">${hot.map(b => `<div class="bz-mr" data-bid="${b}" onclick="_bzTog(this)">
+      <div class="bz-m1"><span class="bz-bc">${b}</span><span class="nm">${_escH(_bzNm(b))}</span><span class="bz-mut" style="font-size:13.5px;font-weight:700">${iss[b].length} เรื่อง</span><span class="bz-ar">›</span></div>
+      <div class="bz-mis">${iss[b].map(x => `<span class="bz-cell c-${x.sev}">${TL[x.t][1]} ${TL[x.t][3]} · ${_escH(x.d)}</span>`).join('')}</div>
+    </div><div class="bz-mx" hidden>${det(b)}</div>`).join('')}</div>` : '';
+  return `<div class="page-hero"><div class="page-hero-body">
+      <div class="page-hero-title">🚨 แจ้งเตือนในโซน</div>
+      <div class="page-hero-sub">ทุกสาขาในโซนในตารางเดียว · กดแถวเพื่อดูรายละเอียดและเปิดแผนของสาขา</div></div></div>
+    ${dlBar}
+    ${hot.length ? desk + mob : `<div class="card" style="text-align:center;padding:28px;color:var(--green);font-weight:800;font-size:17px">✓ ทุกสาขาในโซนไม่มีเรื่องค้าง</div>`}
+    ${fineLine}`;
+}
 function renderExecAlerts() {
   // Scope to whatever the user can see — BZM sees only their zone, exec/admin see all.
   const ACCESS = new Set(getAccessibleBranches());
@@ -26254,6 +26555,7 @@ function renderExecAlerts() {
         <div style="flex:1;min-width:0">${left}</div>${right}</div>`;
   const _ok = t => `<div style="padding:18px;text-align:center;color:var(--text3);font-size:12.5px">✓ ${t}</div>`;
   const _mod = id => _escH((MODULES[id] || {}).name || id);
+  if (isBzmRole()) return _bzAlertsPage({ ACCESS, z, overdueEval, failedQuiz, newUntrained, inactiveBranches, now, DAY });
   const rosterSec = !_branchUpdatesReady ? '' : section(`อัพเดทรายชื่อพนักงาน · ${ymL} (กำหนดภายในวันที่ ${BU_DEADLINE_DAY})`, '#DC2626', '👥', z.roster.length,
     z.roster.length ? `<div style="padding:8px 14px">${z.roster.map(r => _row(
       `<div style="font-size:13.5px;font-weight:600;color:var(--text)">${brName(r.bid)}</div>
