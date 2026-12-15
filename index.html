@@ -3507,8 +3507,47 @@ body.admin-user .btn-navy{background:var(--primary)}
 .bz-mis { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .bz-mis .bz-cell { min-width: 0; font-size: 13px; padding: 4px 9px; }
 .bz-mx { padding: 6px 14px 14px; background: #FFF7F0; border-top: 1px dashed var(--border); }
+.bz-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.bz-btn { min-height: 44px; border: 1px solid var(--border2); background: var(--surface); border-radius: 10px; padding: 0 16px; font-family: inherit; font-weight: 800; font-size: 15px; cursor: pointer; white-space: nowrap; color: var(--text); }
+.bz-btn.pri { background: #111; border-color: #111; color: #fff; }
+.bz-month button:disabled { opacity: .3; cursor: default; }
+.bz-k3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bz-kpi.tab { cursor: pointer; }
+.bz-kpi.tab:hover, .bz-kpi.go:hover { background: #FFFAF5; }
+.bz-kpi.tab.on { background: #FFF2E8; box-shadow: inset 0 -3px 0 var(--accent); }
+button.bz-kpi { font-family: inherit; text-align: left; background: none; border: 0; border-left: 1px solid var(--border); cursor: pointer; color: inherit; min-height: 44px; }
+button.bz-kpi:first-child { border-left: 0; }
+.bz-sub { font-size: 13.5px; color: var(--text3); margin-top: 2px; line-height: 1.5; }
+.bz-hd { display: flex; align-items: baseline; gap: 10px; padding: 14px 18px 10px; flex-wrap: wrap; }
+.bz-hd b { font-size: 17px; }
+.bz-hd span { font-size: 13.5px; color: var(--text3); }
+.bz-vgrid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px; align-items: start; }
+.bz-tp { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 2px 10px; padding: 11px 18px; border-top: 1px solid var(--border); cursor: pointer; align-items: center; }
+.bz-tp:hover { background: #FFFAF5; }
+.bz-rk { font-weight: 800; color: var(--accent); text-align: center; }
+.bz-tn { font-weight: 800; font-size: 16px; }
+.bz-tm { font-size: 13px; color: var(--text3); }
+.bz-tc { font-size: 14px; color: var(--text2); white-space: nowrap; }
+.bz-tb { grid-column: 2 / -1; } .bz-tb .bz-bar { margin-top: 4px; }
+.bz-tbs { grid-column: 2 / -1; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; align-items: center; font-size: 13px; }
+.bz-chip { font-size: 13px; font-weight: 700; border-radius: 6px; padding: 1px 8px; background: var(--surface2); }
+.bz-cm { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; }
+.bz-cmh { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text3); flex-wrap: wrap; }
+.bz-vt { font-size: 12px; font-weight: 800; border-radius: 6px; padding: 1px 7px; }
+.bz-vt.voc { background: #FFF1E6; color: #C2410C; } .bz-vt.fb { background: #DBEAFE; color: #1E40AF; }
+.bz-cmq { font-size: 15px; line-height: 1.55; margin: 5px 0; }
+.bz-cmt { font-size: 14px; color: #C2410C; font-weight: 700; }
+.ad2.bz .ad2-hero { padding: 18px 24px 16px; }
+.ad2.bz .ad2-big { font-size: 58px; }
+.ad2.bz .ad2-chart { height: 104px; }
 @media (max-width: 899px) {
   .bz-d { display: none !important; }
+  .bz-vgrid { grid-template-columns: 1fr; }
+  .bz-k3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bz-k3 .bz-kpi:nth-child(3) { grid-column: 1 / -1; }
+  .bz-kn { display: flex !important; overflow-x: auto; scroll-snap-type: x mandatory; }
+  .bz-kn .bz-kpi { flex: 0 0 46%; scroll-snap-align: start; border-top: 0 !important; }
+  .bz-kn .bz-kpi:nth-child(3) { border-left: 1px solid var(--border); }
   .bz-m { display: block; }
   .bz-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bz-kpi:nth-child(3) { border-left: 0; }
@@ -18652,8 +18691,9 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
       <ul>${recentEv.map(t => li(t, t.eval.evalDate, `${_escH(String(String(t.eval.method || '').split('=')[1] || t.eval.method || '—').trim())} · ${_escH(new Date(t.eval.evalDate).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }))} น.`)).join('') || '<li class="ad2-empty">ยังไม่มีผลประเมิน</li>'}</ul></div>
   </div>`;
 
-  const tabs = [['zone', 'โซน'], ['branch', 'สาขา'], ['mod', 'ผลตาม Module'], ['emp', 'พนักงาน'], ['cal', 'ปฏิทินการสอน'], ['recent', 'ล่าสุด']];
-  if (!tabs.some(t => t[0] === _admDashTab)) _admDashTab = 'zone';
+  const bzm = isBzmRole();   // BZM มีโซนเดียว: ไม่มีแท็บโซน · แท็บสาขาเป็นตาราง · งานที่ต้องตามเป็นแถบเดียว
+  const tabs = [['zone', 'โซน'], ['branch', 'สาขา'], ['mod', 'ผลตาม Module'], ['emp', 'พนักงาน'], ['cal', 'ปฏิทินการสอน'], ['recent', 'ล่าสุด']].filter(t => !(bzm && t[0] === 'zone'));
+  if (!tabs.some(t => t[0] === _admDashTab)) _admDashTab = tabs[0][0];
   const panel = (k, inner) => `<div class="ad2-panel${k === _admDashTab ? ' on' : ''}" data-k="${k}">${inner}</div>`;
   window._admLegacyHtml = '';   // ทุกแท็บวาดเองแล้ว ไม่ต้องย้ายการ์ดจากแดชบอร์ดเดิม
   return `<style>
@@ -18783,14 +18823,14 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
     @media(max-width:640px){.ad2-acts{grid-template-columns:1fr 1fr}.ad2-act{padding:12px 26px 12px 14px}.ad2-act b{font-size:22px}.ad2-kpis{grid-template-columns:1fr 1fr}.ad2-k{padding:12px 14px}.ad2-kv{font-size:23px}.ad2-k:last-child{grid-column:1/-1}
       .ad2-list li{grid-template-columns:36px minmax(0,1fr);padding:10px 14px}.ad2-rt{grid-column:2;flex-direction:row;align-items:center;max-width:none;gap:8px}}
   </style>
-  <div class="ad2">
+  <div class="ad2${bzm ? ' bz' : ''}">
   ${heroHtml}
   ${_empToFix && _empToFix.length ? `<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px">⚠ พบพนักงาน <strong>${_empToFix.length} คน</strong> ที่ไม่มี ID ใน Sheets — ระบบกำหนด ID ให้อัตโนมัติแล้ว กรุณาเปิด Google Sheets → sheet <strong>employees</strong> แล้วลบแถวที่คอลัมน์ <code>id</code> ว่างออก (แถวเก่า) จากนั้นกด Sync</div>` : ''}
-  ${actHtml}
+  ${bzm ? _bzDashActs(open, clear, bids.length) : actHtml}
   <section class="ad2-card">
     <div class="ad2-tabs" role="tablist">${tabs.map(t => `<button type="button" role="tab" data-k="${t[0]}" class="${t[0] === _admDashTab ? 'on' : ''}" onclick="_admSetTab('${t[0]}')">${t[1]}</button>`).join('')}</div>
-    ${panel('zone', zoneHtml)}
-    ${panel('branch', brHtml)}
+    ${bzm ? '' : panel('zone', zoneHtml)}
+    ${panel('branch', bzm ? _bzDashBranches(bids, st) : brHtml)}
     ${panel('mod', modHtml)}
     ${panel('emp', empHtml)}
     ${panel('cal', calHtml)}
@@ -26266,6 +26306,7 @@ function renderCfOverview() {
     wy.map(x => '<div class="cfo-wy"><span>' + _escH(x[0]) + '</span><div class="cfo-bar"><i style="width:' + Math.round(x[1] / wmx * 100) + '%;background:var(--red)"></i></div><b>' + x[1] + '</b></div>').join('') +
     (A.goneList.length ? '<div style="margin-top:10px;display:grid;gap:6px">' + A.goneList.slice(0, 15).map(g => '<div class="cfo-c"><div class="cfo-ch"><b>' + _escH(_cfOvName(String(g.r.br).slice(0, 4))) + '</b><span>' + _escH(fmtDate(g.d.at || g.r.d)) + '</span></div><div class="cfo-q">“' +
       _escH(String(g.r.c || '').replace(/\s+/g, ' ').trim().slice(0, 120)) + '”</div><div class="cfo-gn">สาเหตุที่ลบ: ' + _escH(g.d.reason) + (g.d.by ? ' · ' + _escH(g.d.by) : '') + '</div></div>').join('') + '</div>' : '') + '</div>' : '';
+  if (isBzmRole()) return css + _bzVocPage({ A, rows, nBr, zoneSel, top, goneHtml });
   return css + head + tools + kpi +
     '<div class="cfo-card"><div class="cfo-h">หัวข้อที่ควรสอนมากที่สุด <small>นับจากจำนวนเคส · กดที่หัวข้อเพื่อดูรายละเอียด</small></div>' + topHtml + '</div>' +
     '<div class="cfo-card"><div class="cfo-h">รายสาขา <small>แตะชื่อสาขาเพื่อดูคอมเมนต์และหัวข้อที่ควรสอน</small></div>' + brHtml + '</div>' + goneHtml;
@@ -26633,6 +26674,151 @@ function renderExecAlerts() {
   `;
 }
 
+/* ===== BZM โซน รอบ 2: เสียงลูกค้า → หัวข้อ · ประเมินไม่ผ่าน/สอนทบทวน · ภาพรวมโซน (ภาษาเดียวกับแผน/แจ้งเตือนในโซน) ===== */
+/* แผนเดือนนี้ของสาขามีหัวข้อนี้แล้วไหม (ข้อในแผนที่ไม่ระบุหัวข้อย่อย = สอนทั้ง Module) */
+function _bzPlanHasSub(bid, mid, sub) {
+  return (getCoachingPlan(bid, _ymNow()).items || []).some(it => it.moduleId === mid && (!(it.subtopics || []).length || it.subtopics.includes(sub)));
+}
+const _bzLiveCase = r => !(Array.isArray(r.dismissed) ? r.dismissed : []).some(x => !x.module);
+function _bzVocCase(r) {
+  const dis = Array.isArray(r.dismissed) ? r.dismissed : [], cd = dis.find(x => !x.module), dm = new Set(dis.filter(x => x.module).map(x => x.module));
+  const mods = (r.modules || []).filter(x => MODULES[x.id] && !dm.has(x.id) && !CF_GENERIC.has(x.id));
+  const fb = r.channel === 'facebook', c = String(r.c || '').replace(/\s+/g, ' ').trim();
+  return `<div class="bz-cm"${cd ? ' style="opacity:.65"' : ''}><div class="bz-cmh"><span class="bz-vt ${fb ? 'fb' : 'voc'}">${fb ? 'Facebook' : 'VOC' + (r.s != null ? ' ' + _escH(r.s) + '/10' : '')}</span><span>${_escH(_cfSrcLine(r))}</span><span style="margin-left:auto;white-space:nowrap">${_escH(fmtDate(r.d))}</span></div>
+    <div class="bz-cmq">“${_escH(c.length > 240 ? c.slice(0, 240) + '…' : c)}”</div>
+    ${cd ? `<div class="bz-mut" style="font-size:13.5px">ลบแล้ว: ${_escH(cd.reason)}${cd.by ? ' · ' + _escH(cd.by) : ''}</div>`
+      : !r.modules ? '<div class="bz-mut" style="font-size:13.5px">⏳ ยังไม่ได้วิเคราะห์ · กด "วิเคราะห์ที่ค้าง" ด้านบน</div>'
+      : mods.map(x => `<div class="bz-cmt">ควรสอน: ${_escH((x.subs || []).join(' · ') || MODULES[x.id].name)} <span class="bz-mut" style="font-weight:500">(${_escH(MODULES[x.id].name)})</span></div>`).join('')}</div>`;
+}
+/* หน้า "เสียงลูกค้า → หัวข้อที่ควรสอน" ของ BZM */
+function _bzVocPage(o) {
+  const { A, rows, nBr, zoneSel, top, goneHtml } = o;
+  const ms = _cfOvMonths(), i = ms.indexOf(_cfOvw.month), older = i >= 0 ? ms[i + 1] : '', newer = i > 0 ? ms[i - 1] : '';
+  const curL = _cfOvMonthLabel(_ymNow());
+  const act = rows.filter(_bzLiveCase), fbN = act.filter(r => r.channel === 'facebook').length;
+  const brN = [...A.br.values()].filter(b => b.active).length;
+  const tPlan = t => { const L = [...t.br]; return { k: L.filter(b => _bzPlanHasSub(b, t.id, t.sub)).length, n: L.length }; };
+  const allT = [...A.subs.values()], fullT = allT.filter(t => { const p = tPlan(t); return p.n && p.k === p.n; }).length;
+  const planPill = (k, n) => !n ? '' : k >= n ? `<span class="bz-pill bz-green">✓ อยู่ในแผน${n > 1 ? 'ครบ' : ''}แล้ว</span>` : k ? `<span class="bz-pill bz-amber">ในแผน ${k}/${n} สาขา</span>` : '<span class="bz-pill bz-gray">ยังไม่อยู่ในแผน</span>';
+  const head = `<div class="page-hero"><div class="page-hero-body"><div class="page-hero-title">เสียงลูกค้า → หัวข้อที่ควรสอน</div>
+      <div class="page-hero-sub">คอมเพลนจาก VOC (คะแนน ≤ 6) และ Facebook · สาขาในโซนของคุณ ${nBr} สาขา · กดหัวข้อหรือสาขาเพื่อดูคอมเมนต์</div></div>
+    <div class="bz-month"><button type="button" aria-label="เดือนก่อน" ${older ? `onclick="cfOvMonth('${older}')"` : 'disabled'}>‹</button><b>${_escH(_cfOvw.month ? _cfOvMonthLabel(_cfOvw.month) : '—')}</b><button type="button" aria-label="เดือนถัดไป" ${newer ? `onclick="cfOvMonth('${newer}')"` : 'disabled'}>›</button></div></div>`;
+  const tools = `<div class="bz-tools">${zoneSel}${A.pending ? `<button type="button" class="bz-btn pri" onclick="cfOvAnalyze()">วิเคราะห์ที่ค้าง (${A.pending} เคส)</button>` : ''}${_cfOvw.prog ? `<span style="font-size:14px;color:#B45309">${_escH(_cfOvw.prog)}</span>` : ''}<button type="button" class="bz-btn" onclick="cfOvLoad()">↻ รีเฟรช</button></div>`;
+  const kpi = `<div class="card bz-card bz-kpis">
+    <div class="bz-kpi"><div class="bz-kl">เคสที่ควรทบทวน</div><div class="bz-kv">${A.active}<small> เคส</small></div><div class="bz-ks">VOC ${act.length - fbN} · Facebook ${fbN}</div></div>
+    <div class="bz-kpi"><div class="bz-kl">สาขาที่มีเคส</div><div class="bz-kv">${brN}<small>/${nBr} สาขา</small></div>${_bzBar(brN, nBr)}</div>
+    <div class="bz-kpi"><div class="bz-kl">หัวข้อที่ควรสอน</div><div class="bz-kv">${allT.length}<small> หัวข้อ</small></div><div class="bz-ks">อยู่ในแผน ${_escH(curL)} แล้ว ${fullT}</div></div>
+    <div class="bz-kpi"><div class="bz-kl">ลบแล้ว</div><div class="bz-kv">${A.gone}<small> เคส</small></div><div class="bz-ks">ต้องระบุสาเหตุทุกครั้ง</div></div></div>`;
+  const mx = top.length ? top[0].n : 1;
+  const topHtml = `<div class="card bz-card"><div class="bz-hd"><b>หัวข้อที่ควรสอนมากที่สุด</b><span>นับจากจำนวนเคส · กดเพื่อดูเคส · เทียบกับแผน ${_escH(curL)}</span></div>${top.length ? top.map((t, k) => { const p = tPlan(t); return `
+      <div class="bz-tp" role="button" onclick="cfOvTopic(${k})"><span class="bz-rk">${k + 1}</span><div><div class="bz-tn">${_escH(t.sub)}</div><div class="bz-tm">${_escH((MODULES[t.id] || {}).name || t.id)}</div></div><span class="bz-tc"><b>${t.n}</b> เคส ›</span>
+        <div class="bz-tb">${_bzBar(t.n, mx)}</div>
+        <div class="bz-tbs">${[...t.br].sort().map(b => `<span class="bz-chip"><span class="bz-bc">${_escH(b)}</span> ${_escH(_bzNm(b))}</span>`).join('')}${planPill(p.k, p.n)}</div></div>`; }).join('')
+    : `<div class="bz-empty bz-mut">ยังไม่มีหัวข้อ${A.pending ? ' · กด "วิเคราะห์ที่ค้าง" ด้านบน' : ''}</div>`}</div>`;
+  const B = [...A.br.values()].sort((a, b) => b.active - a.active || b.rows.length - a.rows.length || a.code.localeCompare(b.code)).map(b => {
+    const live = b.rows.filter(_bzLiveCase), fb = live.filter(r => r.channel === 'facebook').length;
+    const keys = [...b.subs.entries()].sort((x, y) => y[1] - x[1]).map(e => e[0].split('|'));
+    return { b, code: b.code, live: live.length, voc: live.length - fb, fb, pend: live.filter(r => !r.modules).length, keys, k: keys.filter(([m, s]) => _bzPlanHasSub(b.code, m, s)).length };
+  });
+  const teach = r => r.keys.length ? r.keys.slice(0, 2).map(x => _escH(x[1])).join('<br>') + (r.keys.length > 2 ? ` <span class="bz-mut">+${r.keys.length - 2}</span>` : '') : `<span class="bz-mut">${r.pend ? 'ยังไม่ได้วิเคราะห์' : '—'}</span>`;
+  const det = r => r.b.rows.map(_bzVocCase).join('') + `<button type="button" class="bz-go" onclick="event.stopPropagation();_bzGoPlan('${r.code}')">เปิดแผนของสาขานี้ ›</button>`;
+  const desk = `<div class="card bz-card bz-scroll bz-d"><table class="bz-tbl"><thead><tr><th>สาขา</th><th>เคส</th><th>ควรสอน</th><th>ในแผน ${_escH(curL)}</th><th></th></tr></thead><tbody>${B.map(r => `
+    <tr class="bz-r" data-bid="${r.code}" onclick="_bzTog(this)"><td><span class="bz-bc">${r.code}</span> <b>${_escH(_bzNm(r.code))}</b></td>
+      <td style="white-space:nowrap"><span class="bz-num" style="font-size:17px">${r.live}</span> <span class="bz-mut" style="font-size:13.5px">${[r.voc ? 'VOC ' + r.voc : '', r.fb ? 'FB ' + r.fb : ''].filter(Boolean).join(' · ')}</span>${r.pend ? `<div style="font-size:13px;color:#B45309">รอวิเคราะห์ ${r.pend}</div>` : ''}</td>
+      <td style="font-size:15px">${teach(r)}</td><td>${planPill(r.k, r.keys.length) || '<span class="bz-mut">—</span>'}</td><td class="bz-ar">›</td></tr>
+    <tr class="bz-x" hidden><td colspan="5">${det(r)}</td></tr>`).join('')}</tbody></table></div>`;
+  const mob = `<div class="card bz-card bz-m"><div class="bz-hd"><b>รายสาขา</b><span>แตะเพื่อดูคอมเมนต์</span></div>${B.map(r => `<div class="bz-mr" data-bid="${r.code}" onclick="_bzTog(this)">
+      <div class="bz-m1"><span class="bz-bc">${r.code}</span><span class="nm">${_escH(_bzNm(r.code))}</span><span class="bz-pill bz-amber">${r.live} เคส</span><span class="bz-ar">›</span></div>
+      <div class="bz-m2">${r.keys.length ? 'ควรสอน ' + r.keys.slice(0, 3).map(x => _escH(String(x[1]).split(' ')[0])).join(' · ') : `<span class="bz-mut">${r.pend ? 'ยังไม่ได้วิเคราะห์' : '—'}</span>`} ${planPill(r.k, r.keys.length)}</div>
+    </div><div class="bz-mx" hidden>${det(r)}</div>`).join('')}</div>`;
+  return head + tools + kpi + `<div class="bz-vgrid">${topHtml}<div>${B.length ? desk + mob : '<div class="card bz-empty bz-mut">ไม่มีข้อร้องเรียนในเดือนนี้ 🎉</div>'}</div></div>` + (goneHtml ? `<div style="margin-top:14px">${goneHtml}</div>` : '');
+}
+/* หน้า "ประเมินไม่ผ่าน · สอนทบทวน" ของ BZM: ตัวเลข 3 ช่องเป็นแท็บ · ตารางรายคน · เช็กว่าใส่ในแผนเดือนนี้แล้วหรือยัง */
+function _bzReteachPage(d, bids, passAfter) {
+  const ym = _ymNow(), planned = {};
+  Object.values(DB.coachingPlans || {}).forEach(p => { if (p.month !== ym) return; (p.items || []).forEach(it => (it.empIds || []).forEach(id => { const k = id + '|' + it.moduleId; (planned[k] = planned[k] || []).push(String(it.planDate || '')); })); });
+  /* นับเป็น "วางแผนสอนใหม่แล้ว" เมื่อมีแผนเดือนนี้ของคนนี้ Module นี้ ที่วันสอนอยู่หลังครั้งที่ไม่ผ่าน */
+  const isPlanned = x => (planned[x.e.id + '|' + x.t.moduleId] || []).some(pd => pd > String(x.t.date || '').slice(0, 10));
+  const mod = id => _escH((MODULES[id] || {}).name || id);
+  const subs = t => (t.subtopics || []).map(_escH).join(' · ');
+  const br = bid => `<span class="bz-bc">${_escH(bid)}</span> ${_escH(_bzNm(bid))}`;
+  const names = t => (t.traineeIds || []).map(id => (getEmployee(id) || {}).name).filter(Boolean).map(_escH).join(', ') || '—';
+  const dPill = n => `<span class="bz-pill ${n > 30 ? 'bz-red' : n > 14 ? 'bz-amber' : 'bz-gray'}">รอ ${n} วัน</span>`;
+  const why = x => `<span class="bz-pill ${x.why.k === 'eval' ? 'bz-red' : 'bz-amber'}" style="white-space:normal">${_escH(x.why.txt)}</span>`;
+  const plan = x => isPlanned(x) ? '<span class="bz-pill bz-green">✓ วางแผนแล้ว</span>' : '<span class="bz-pill bz-gray">ยังไม่วางแผน</span>';
+  const W = d.wait, l30 = W.filter(x => x.days > 30).length, l14 = W.filter(x => x.days > 14).length, pN = W.filter(isPlanned).length;
+  const tab = (k, label, n, color, sub) => `<div class="bz-kpi tab${_rtTab === k ? ' on' : ''}" role="button" onclick="_rtSet('tab','${k}')"><div class="bz-kl">${label}</div><div class="bz-kv"${color ? ` style="color:${color}"` : ''}>${n}${k === 'wait' ? '<small> คน-หัวข้อ</small>' : ''}</div><div class="bz-ks">${sub}</div></div>`;
+  const kpi = `<div class="card bz-card bz-kpis bz-k3">
+    ${tab('wait', 'รอสอนใหม่', W.length, W.length ? '#B91C1C' : 'var(--green)', `รอเกิน 30 วัน ${l30} · เกิน 14 วัน ${l14} · วางแผนแล้ว ${pN}`)}
+    ${tab('done', 'สอนใหม่แล้ว', d.done.length, '', `ผ่าน ${passAfter} · ยังไม่ผ่าน ${d.done.filter(x => _trainingFailed(x.t)).length}`)}
+    ${tab('review', 'สอนทบทวน', d.review.length, '', 'สอนหัวข้อที่เคยผ่านแล้วซ้ำ')}</div>`;
+  const LIM = 200, more = n => n > LIM ? `<div class="bz-mut" style="text-align:center;padding:10px;font-size:13.5px">…และอีก ${n - LIM} รายการ (เลือกสาขาเพื่อดูเพิ่ม)</div>` : '';
+  let desk, mob, n;
+  if (_rtTab === 'wait') {
+    n = W.length;
+    desk = `<table class="bz-tbl"><thead><tr><th>ผู้เรียน · สาขา</th><th>Module · หัวข้อที่ต้องสอนใหม่</th><th>สอนครั้งแรก</th><th>ผล</th><th>รอสอนใหม่</th><th>ในแผนเดือนนี้</th><th></th></tr></thead><tbody>${W.slice(0, LIM).map(x => `
+      <tr class="bz-r" data-emp="${_escH(x.e.id)}" onclick="viewTraining('${_escH(x.t.id)}')"><td><b>${_escH(x.e.name)}</b><div class="bz-sub">${br(x.t.branchId)}</div></td>
+        <td><b style="font-size:15px">${mod(x.t.moduleId)}</b>${subs(x.t) ? `<div class="bz-sub">${subs(x.t)}</div>` : ''}</td>
+        <td style="white-space:nowrap;font-size:14.5px">${_escH(fmtDate(x.t.date))}<div class="bz-sub">${_escH(x.t.trainerName || '—')}</div></td>
+        <td style="max-width:220px">${why(x)}</td>
+        <td style="white-space:nowrap">${dPill(x.days)}<div class="bz-sub">ครั้งถัดไป = ครั้งที่ ${(_teachRoundShown(x.t).round || 1) + 1}</div></td>
+        <td>${plan(x)}</td><td class="bz-ar">›</td></tr>`).join('')}</tbody></table>`;
+    mob = W.slice(0, LIM).map(x => `<div class="bz-mr" onclick="viewTraining('${_escH(x.t.id)}')">
+      <div class="bz-m1"><span class="nm">${_escH(x.e.name)}</span>${dPill(x.days)}</div>
+      <div class="bz-m2"><span>${br(x.t.branchId)}</span><span>· ${mod(x.t.moduleId)}</span></div>
+      <div class="bz-m2">${why(x)}${isPlanned(x) ? '<span class="bz-pill bz-green">✓ ในแผน</span>' : ''}</div>
+      ${subs(x.t) ? `<div class="bz-sub" style="margin-top:4px">${subs(x.t)}</div>` : ''}</div>`).join('');
+  } else {
+    const L = _rtTab === 'done' ? d.done : d.review; n = L.length;
+    const rd = x => _rtTab === 'done' ? `<span class="bz-pill" style="background:#FFEDD5;color:#C2410C">↻ สอนครั้งที่ ${x.r.round}</span>` : '<span class="bz-pill bz-blue">🔁 สอนทบทวน</span>';
+    desk = `<table class="bz-tbl"><thead><tr><th>ผู้เรียน · สาขา</th><th>Module · หัวข้อ</th><th>สอนเมื่อ</th><th>รอบ</th><th>ผล</th><th></th></tr></thead><tbody>${L.slice(0, LIM).map(x => `
+      <tr class="bz-r" onclick="viewTraining('${_escH(x.t.id)}')"><td><b>${names(x.t)}</b><div class="bz-sub">${br(x.t.branchId)}</div></td>
+        <td><b style="font-size:15px">${mod(x.t.moduleId)}</b>${subs(x.t) ? `<div class="bz-sub">${subs(x.t)}</div>` : ''}</td>
+        <td style="white-space:nowrap;font-size:14.5px">${_escH(fmtDate(x.t.date))}<div class="bz-sub">${_escH(x.t.trainerName || '—')}</div></td>
+        <td>${rd(x)}</td><td>${_rtResult(x.t)}</td><td class="bz-ar">›</td></tr>`).join('')}</tbody></table>`;
+    mob = L.slice(0, LIM).map(x => `<div class="bz-mr" onclick="viewTraining('${_escH(x.t.id)}')">
+      <div class="bz-m1"><span class="nm">${names(x.t)}</span>${rd(x)}</div>
+      <div class="bz-m2"><span>${br(x.t.branchId)}</span><span>· ${mod(x.t.moduleId)}</span><span>· ${_escH(fmtDate(x.t.date))}</span>${_rtResult(x.t)}</div></div>`).join('');
+  }
+  const empty = { wait: '✓ ไม่มีผู้เรียนที่ค้างสอนใหม่', done: 'ยังไม่มีการสอนใหม่หลังไม่ผ่าน', review: 'ยังไม่มีการสอนทบทวน' }[_rtTab];
+  return `<div class="page-hero"><div class="page-hero-body"><div class="page-hero-title">↻ ประเมินไม่ผ่าน · สอนทบทวน</div>
+      <div class="page-hero-sub">ผู้เรียนที่ประเมินระดับ 1-2 หรือสอบไม่ผ่านครบ ${QUIZ_MAX_ATTEMPTS} ครั้ง · ในโซนของคุณ · กดแถวเพื่อเปิดบันทึก</div></div>
+    ${bids.length > 1 ? `<select class="form-select" style="max-width:280px" onchange="_rtSet('branch', this.value)"><option value="">ทุกสาขา (${bids.length})</option>${bids.map(b => `<option value="${b}"${b === _rtBranch ? ' selected' : ''}>${_escH(_bName(b))}</option>`).join('')}</select>` : ''}</div>
+    ${kpi}
+    ${n ? `<div class="card bz-card bz-scroll bz-d">${desk}</div><div class="card bz-card bz-m">${mob}</div>${more(n)}` : `<div class="card bz-empty bz-mut">${empty}</div>`}`;
+}
+/* ภาพรวมโซน (BZM): งานที่ต้องตามเป็นแถบเดียว กดแล้วไปหน้านั้น */
+function _bzDashActs(open, clear, nB) {
+  if (!open.length) return '<section class="ad2-sec"><div class="ad2-clear">✓ ไม่มีงานค้าง</div></section>';
+  return `<section class="ad2-sec"><div class="card bz-card bz-kpis bz-kn" style="grid-template-columns:repeat(${open.length},minmax(0,1fr))">${open.map(a => `
+    <button type="button" class="bz-kpi go" onclick="${a.go}"><div class="bz-kl">${_escH(a.l)} ›</div>
+      <div class="bz-kv"${a.hot ? ' style="color:#B91C1C"' : ''}>${a.n.toLocaleString('en-US')}${a.unit ? `<small>/${nB} ${_escH(a.unit)}</small>` : ''}</div>
+      ${a.unit ? `<div class="bz-bar"><i style="width:${a.tot ? Math.round((a.tot - a.n) / a.tot * 100) : 0}%;background:${(a.bar[0] || [])[1] || 'var(--accent)'}"></i></div>` : ''}
+      <div class="bz-ks">${_escH(a.sl)}${a.sr ? ' · ' + _escH(a.sr) : ''}</div></button>`).join('')}</div>
+    ${clear.length ? `<div class="ad2-clear">✓ เคลียร์แล้ว: ${clear.map(a => _escH(a.l)).join(' · ')}</div>` : ''}</section>`;
+}
+/* ภาพรวมโซน (BZM): แท็บสาขาเป็นตารางสาขาละแถว · กดแถว = แดชบอร์ดของสาขานั้น */
+function _bzDashBranches(bids, st) {
+  const R = bids.map(b => ({ b, ...st[b], n: st[b].ppl.size })).sort((x, y) => y.trM - x.trM || x.b.localeCompare(y.b));
+  const mx = Math.max(1, ...R.map(r => r.trM));
+  const pass = r => r.evM ? Math.round(r.passM / r.evM * 100) : null;
+  const yn = (v, no) => v == null ? '<span class="bz-mut">—</span>' : v ? '<span style="color:var(--green);font-weight:800">✓</span>' : `<span style="color:#B91C1C;font-weight:800;white-space:nowrap">✕ ${no}</span>`;
+  const go = b => `setViewBranch('${b}');showPage('admin-dashboard')`;
+  const desk = `<div class="card bz-card bz-scroll bz-d"><table class="bz-tbl"><thead><tr><th>สาขา</th><th>สอนเดือนนี้</th><th>ผู้เรียน</th><th>ผ่านประเมิน</th><th>รอประเมิน</th><th>รอสอนใหม่</th>${R.some(r => r.roster != null) ? '<th>รายชื่อ</th>' : ''}${R.some(r => r.plan != null) ? '<th>แผน</th>' : ''}<th></th></tr></thead><tbody>${R.map(r => `
+    <tr class="bz-r" data-bid="${r.b}" onclick="${go(r.b)}"><td><span class="bz-bc">${r.b}</span> <b>${_escH(_bzNm(r.b))}</b></td>
+      <td><div class="bz-pg">${_bzBar(r.trM, mx)}<span class="bz-num"${r.trM ? '' : ' style="color:#B91C1C"'}>${r.trM}</span></div></td>
+      <td class="bz-num">${r.n || '<span class="bz-mut">—</span>'}</td>
+      <td>${pass(r) == null ? '<span class="bz-mut">—</span>' : `<span class="bz-num" style="color:${pass(r) < 80 ? '#B91C1C' : 'var(--green)'}">${pass(r)}%</span>`}</td>
+      <td>${r.pend ? `<span class="bz-pill bz-amber">${r.pend}</span>` : '<span class="bz-mut">—</span>'}</td>
+      <td>${r.wait ? `<span class="bz-pill ${r.wait > 2 ? 'bz-red' : 'bz-amber'}">${r.wait}</span>` : '<span class="bz-mut">—</span>'}</td>
+      ${R.some(x => x.roster != null) ? `<td>${yn(r.roster, 'ยังไม่อัพเดท')}</td>` : ''}${R.some(x => x.plan != null) ? `<td>${yn(r.plan, 'ยังไม่ทำ')}</td>` : ''}<td class="bz-ar">›</td></tr>`).join('')}</tbody></table></div>`;
+  const mob = `<div class="card bz-card bz-m">${R.map(r => { const miss = [r.roster === false ? 'รายชื่อ' : '', r.plan === false ? 'แผน' : ''].filter(Boolean);
+    return `<div class="bz-mr" data-bid="${r.b}" onclick="${go(r.b)}">
+      <div class="bz-m1"><span class="bz-bc">${r.b}</span><span class="nm">${_escH(_bzNm(r.b))}</span>${miss.length ? `<span class="bz-pill bz-red">${miss.join(' · ')}</span>` : ''}${r.wait ? `<span class="bz-pill bz-amber">สอนใหม่ ${r.wait}</span>` : ''}<span class="bz-ar">›</span></div>
+      <div class="bz-m2">${_bzBar(r.trM, mx)}<span>สอน <b>${r.trM}</b> ครั้ง</span><span>ผู้เรียน ${r.n}</span>${pass(r) != null ? `<span>ผ่าน ${pass(r)}%</span>` : ''}${r.pend ? `<span>รอประเมิน ${r.pend}</span>` : ''}</div></div>`; }).join('')}</div>`;
+  return `<div class="ad2-note">สาขาละแถว เรียงตามจำนวนครั้งที่สอนเดือนนี้ · กดแถวเพื่อเปิดแดชบอร์ดของสาขานั้น</div>` + desk + mob;
+}
+
 /* ===== เมนู "ประเมินไม่ผ่าน · สอนทบทวน" =====
    รอสอนใหม่ = ผู้เรียนที่ประเมินไม่ผ่าน (ระดับ 1-2) หรือสอบไม่ผ่านครบจำนวนครั้ง แล้วยังไม่มีบันทึกการสอนหัวข้อเดิมหลังจากนั้น
    สอนใหม่แล้ว = บันทึกที่เป็นการสอนครั้งที่ 2 ขึ้นไป (สอนซ้ำหลังไม่ผ่าน) พร้อมผลล่าสุด
@@ -26703,6 +26889,7 @@ function renderAdminReteach() {
   }
   const passAfter = d.done.filter(x => x.t.eval && !_trainingFailed(x.t)).length;
   const tab = (k, label, n) => `<button type="button" class="${_rtTab === k ? 'on' : ''}" onclick="_rtSet('tab','${k}')">${label}<i>${n}</i></button>`;
+  if (isBzmRole()) return _bzReteachPage(d, bids, passAfter);
   const card = (icon, label, n, color, sub) => `<div class="stat-card" style="border:1px solid var(--border)"><div style="font-size:24px">${icon}</div><div><div class="stat-label" style="font-size:12.5px;color:var(--text3)">${label}</div><div style="font-size:28px;font-weight:800;line-height:1.1;color:${color}">${n}</div>${sub ? `<div style="font-size:11.5px;color:var(--text3)">${sub}</div>` : ''}</div></div>`;
   return `<style>
     .rt-tabs{display:flex;gap:4px;border-bottom:2px solid var(--border);overflow-x:auto;margin-bottom:4px}
