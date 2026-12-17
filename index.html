@@ -4135,7 +4135,7 @@ function getPagePerm(page) {
     return perms[page] || 'none';
   }
   // 4) ไม่มีอะไรตั้งไว้ → ค่าเดิมในโค้ด (อยู่ในเมนู = full)
-  const nav = isBzmRole() ? BZM_NAV_ITEMS
+  const nav = isBzmView() ? BZM_NAV_ITEMS
     : (isExecRole() ? EXEC_NAV_ITEMS : ADMIN_NAV_ITEMS);
   return nav.some(it => it.page === page) ? 'full' : 'none';
 }
@@ -7338,17 +7338,17 @@ function showApp() {
     buildBranchNav(); showPage('dashboard'); startAutoSync(); subscribeCasesRealtime();
   } else {
     document.body.classList.add('admin-user'); document.body.classList.remove('branch-user');
-    document.body.classList.toggle('bzm-user', currentUser.role === 'bzm');
+    document.body.classList.toggle('bzm-user', isBzmView());
     var _bid2 = document.getElementById('sidebar-branch-id'); _bid2.textContent = ''; _bid2.style.display = 'none';
     var _mt2=document.getElementById('mobile-title'); if(_mt2)_mt2.textContent = currentUser.nick || currentUser.name || 'Admin';
     const _adminName = currentUser.name || currentUser.nick || 'ADMIN';
-    const _roleLabel = ({ admin: 'Admin', bzm: 'BZM', vp: 'VP. Santa Fe', coo: 'COO' })[currentUser.role] || 'Team Management';
+    const _roleLabel = currentUser.position === 'board' ? 'BOARD' : (({ admin: 'Admin', bzm: 'BZM', vp: 'VP. Santa Fe', coo: 'COO' })[currentUser.role] || 'Team Management');
     document.getElementById('sidebar-branch-label').innerHTML = `${_adminName}<span style="font-size:14px;font-weight:700;color:#64748b">&nbsp;(${_roleLabel})</span>`;
     // Admin now uses the bottom nav too (scrollable on mobile)
     const bnav = document.getElementById('mobile-bottom-nav');
     if (bnav) bnav.classList.remove('hidden-always');
     buildAdminNav(); showPage('admin-dashboard'); startAutoSync(); subscribeCasesRealtime();
-    const _roleGreet = ({ admin: 'Admin', bzm: 'BZM', vp: 'VP. Santa Fe', coo: 'COO' })[currentUser.role] || 'Team Management';
+    const _roleGreet = currentUser.position === 'board' ? 'BOARD' : (({ admin: 'Admin', bzm: 'BZM', vp: 'VP. Santa Fe', coo: 'COO' })[currentUser.role] || 'Team Management');
     const _greet = currentUser.name ? `${currentUser.name} (${_roleGreet})` : 'Team Management';
   }
   _buRemindDone = false;   // เข้าใหม่/สลับบัญชีในหน้าเดิม = เตือนใหม่ได้
@@ -8464,7 +8464,7 @@ function getActiveNavItems() {
     return ALL_ADMIN_PAGES.filter(p => perms[p.page] && perms[p.page] !== 'none');
   }
   // Otherwise fall back to role-based defaults
-  if (isBzmRole())  return BZM_NAV_ITEMS;
+  if (isBzmView())  return BZM_NAV_ITEMS;
   if (isExecRole()) return EXEC_NAV_ITEMS;
   return ADMIN_NAV_ITEMS;
 }
@@ -8570,6 +8570,10 @@ const _SIDEBAR_LABELS = {
   'admin-voc-train':      { admin: 'เสียงลูกค้า → หัวข้อสอนงาน',       bzm: 'เสียงลูกค้าในโซน → หัวข้อสอนงาน', exec: 'เสียงลูกค้า → หัวข้อสอนงาน' },
 };
 function _sidebarLabelFor(page) {
+  if (isBzmView() && !isBzmRole()) {   // VP/board: BZM menu, but no zone words
+    const L = _SIDEBAR_LABELS[page] || {}, b = L.bzm || '';
+    return (b && !/โซน|เขต/.test(b) ? b : (L.exec || L.admin)) || page;
+  }
   const k = isBzmRole() ? 'bzm' : (isExecRole() ? 'exec' : 'admin');
   return _SIDEBAR_LABELS[page]?.[k] || _SIDEBAR_LABELS[page]?.admin || page;
 }
@@ -8658,7 +8662,7 @@ function showPage(page) {
   /* ของใหม่ที่ admin ต้องเห็น — แทรกหลังหัวหน้าของหน้านั้น ไม่ต้องรื้อแม่แบบเดิม */
   if (currentUser?.type === 'admin') {
     const extra = (page === 'admin-dashboard' && !window._admDashV2) ? renderAdminTickets() + renderAdminTransferCard()
-                : (page === 'admin-trainings' && isExecRole()) ? renderAdminPlanOverview() : '';
+                : (page === 'admin-trainings' && isExecRole() && !isBzmView()) ? renderAdminPlanOverview() : '';
     if (extra) {
       const main = document.getElementById('main-content');
       const head = main.querySelector(':scope > .page-hero, :scope > .topbar');
@@ -8871,6 +8875,11 @@ function getAccessibleBranches() {
 function isAdminRole()    { return currentUser?.type === 'admin' && (!currentUser.role || currentUser.role === 'admin'); }
 function isBzmRole()      { return currentUser?.type === 'admin' && currentUser.role === 'bzm'; }
 function isExecRole()     { return currentUser?.type === 'admin' && (currentUser.role === 'vp' || currentUser.role === 'coo'); }
+/* VP and board (board signs in from the Hub as vp) get the BZM menu and pages, but see every branch.
+   isBzmRole() stays the zone-scope check; isBzmView() is the layout check. */
+function isBzmView()      { return isBzmRole() || (currentUser?.type === 'admin' && currentUser.role === 'vp'); }
+/* wording for the BZM pages: BZM sees their zone, VP/board see every branch */
+function _bzW(zone, all)  { return isBzmRole() ? zone : all; }
 function isAnyAdminRole() { return currentUser?.type === 'admin'; }
 function getEmployee(id) {
   if (!id) return null;
@@ -18414,7 +18423,7 @@ function renderAdminDashboard() {
   const branchOpts = '<option value="ALL"' + (sel==='ALL'?' selected':'') + '>' + allLabel + '</option>' + branches.map(id => `<option value="${id}" ${id===sel?'selected':''}>${id} ${BRANCH_MASTER[id].name.replace(id+' ','')}</option>`).join('');
   const isSystem = sel === 'ALL';
   const heroTitle = isSystem
-    ? (isBzmRole() ? 'ภาพรวมการสอนงานของสาขา' : (isExecRole() ? 'แดชบอร์ดภาพรวม' : 'แดชบอร์ด'))
+    ? (isBzmView() ? 'ภาพรวมการสอนงานของสาขา' : (isExecRole() ? 'แดชบอร์ดภาพรวม' : 'แดชบอร์ด'))
     : `${sel} ${BRANCH_MASTER[sel].name.replace(sel+' ','')}`;
   const heroSub = isSystem
     ? (isBzmRole() ? `อัปเดต ${fmtDate(new Date())}` : '')
@@ -18587,7 +18596,7 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
   const dLab = d => d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
   const passPct = evM ? Math.round(passM / evM * 100) : null;
   const heroHtml = `<div class="ad2-hero">
-    <div class="ad2-ht"><div><div class="ad2-h1">${heroTitle}</div><div class="ad2-hs">${_escH(today)} · ${bids.length} สาขา${isBzmRole() ? ' ในโซนของคุณ' : ''} · พนักงาน ${activeEmps.length.toLocaleString('en-US')} คน</div></div>
+    <div class="ad2-ht"><div><div class="ad2-h1">${heroTitle}</div><div class="ad2-hs">${_escH(today)} · ${bids.length} สาขา${isBzmRole() ? ' ในโซนของคุณ' : isBzmView() ? ' ทุกโซน' : ''} · พนักงาน ${activeEmps.length.toLocaleString('en-US')} คน</div></div>
       <select class="ad2-hsel" aria-label="เลือกสาขา" onchange="setViewBranch(this.value);showPage('admin-dashboard');">${branchOpts}</select></div>
     <div class="ad2-hg">
       <div><div class="ad2-hl">บันทึกการสอน ${_escH(mLabel)}</div><div class="ad2-big">${trM.toLocaleString('en-US')}</div>
@@ -18691,7 +18700,7 @@ function _admDash2(branchOpts, heroTitle, legacyHtml) {
       <ul>${recentEv.map(t => li(t, t.eval.evalDate, `${_escH(String(String(t.eval.method || '').split('=')[1] || t.eval.method || '—').trim())} · ${_escH(new Date(t.eval.evalDate).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }))} น.`)).join('') || '<li class="ad2-empty">ยังไม่มีผลประเมิน</li>'}</ul></div>
   </div>`;
 
-  const bzm = isBzmRole();   // BZM มีโซนเดียว: ไม่มีแท็บโซน · แท็บสาขาเป็นตาราง · งานที่ต้องตามเป็นแถบเดียว
+  const bzm = isBzmView();   // BZM มีโซนเดียว: ไม่มีแท็บโซน · แท็บสาขาเป็นตาราง · งานที่ต้องตามเป็นแถบเดียว
   const tabs = [['zone', 'โซน'], ['branch', 'สาขา'], ['mod', 'ผลตาม Module'], ['emp', 'พนักงาน'], ['cal', 'ปฏิทินการสอน'], ['recent', 'ล่าสุด']].filter(t => !(bzm && t[0] === 'zone'));
   if (!tabs.some(t => t[0] === _admDashTab)) _admDashTab = tabs[0][0];
   const panel = (k, inner) => `<div class="ad2-panel${k === _admDashTab ? ' on' : ''}" data-k="${k}">${inner}</div>`;
@@ -19175,7 +19184,7 @@ function _renderManageBzmDetail() {
   let zEmps = 0;
   z.branches.forEach(bid => { zEmps += (DB.employees[bid]||[]).filter(_isEmpEnabled).length; });
   /* BZM: ตารางฮีทแมป — ช่องตัวเลขไล่เฉดสีตามจำนวน (เทียบกับค่าสูงสุดในโซนเดียวกัน) + แถวรวมโซน */
-  const heat = isBzmRole();
+  const heat = isBzmView();
   const _cnt = bid => {
     const emps = (DB.employees[bid]||[]).filter(_isEmpEnabled);
     return { all: emps.length,
@@ -20113,7 +20122,7 @@ function _planItemsNeedingAck() {
 }
 function refreshPlanBadge() {
   document.querySelectorAll('[data-plan-badge]').forEach(el => el.remove());
-  if (!isBzmRole()) return;   // เฉพาะหน้า BZM ตามที่ขอ
+  if (!isBzmView()) return;   // เฉพาะหน้า BZM ตามที่ขอ
   const n = _planUnreadItems().length;
   if (!n) return;
   const html = `<span class="nav-badge plan-badge" data-plan-badge title="แผนการสอนงานใหม่/อัปเดตที่ยังไม่ได้ดู">${n > 99 ? '99+' : n}</span>`;
@@ -20130,7 +20139,7 @@ function _planLastNotifyKey() {
 }
 // เด้ง toast ครั้งเดียวต่อชุดอัปเดตจริง ๆ ไม่เด้งซ้ำเรื่องเดิมทุกครั้งที่เปิดแอป (ใช้ลอจิกเดียวกับที่แก้บั๊กเคสไว้ก่อนหน้า)
 function _maybeNotifyPlanUpdates() {
-  if (!isBzmRole()) return;
+  if (!isBzmView()) return;
   const items = _planUnreadItems();
   if (!items.length) return;
   const k = _planLastNotifyKey(); if (!k) return;
@@ -20162,6 +20171,7 @@ function _ackPlanUpdates(items) {
 }
 // รับทราบเฉพาะของสาขาเดียว (กดจากในหน้าต่างรายละเอียด "ดู" ของแต่ละสาขา)
 function _ackBranchPlan(bid) {
+  if (!isBzmRole()) return;   // only the zone's BZM acknowledges plans
   _ackPlanUpdates(_planItemsNeedingAck().filter(it => it._branchId === bid));
 }
 // สาขาฝั่งตรงข้าม — เด้ง toast ครั้งเดียวต่อรอบเมื่อ BZM กด "รับทราบ" แผนของสาขานี้ ไม่เด้งซ้ำเรื่องเดิม (ลอจิกเดียวกับฝั่ง BZM)
@@ -21759,7 +21769,7 @@ function renderAdminPlanOverview() {
   // แยกสองอย่างนี้ออกจากกันตั้งใจ — ไม่งั้นแค่เปิดหน้ามาดูเฉย ๆ ก็จะถือว่ารับทราบไปเลยโดยสาขาไม่มีทางรู้
   _markPlansViewed();
   setTimeout(refreshPlanBadge, 0);
-  const bzm = isBzmRole();
+  const bzm = isBzmView();
   const needAckByBranch = {};
   _planItemsNeedingAck().forEach(it => { needAckByBranch[it._branchId] = (needAckByBranch[it._branchId] || 0) + 1; });
   const ym = _planMonth;
@@ -22016,12 +22026,12 @@ function openPlanAudit(bid) {
   const ym = _planMonth || _ymNow();
   const a = _planAudit(bid, ym);
   const needAck = _planItemsNeedingAck().filter(it => it._branchId === bid);
-  const bzm = isBzmRole();   // BZM ดูแผนอย่างเดียว ไม่ต้องตรวจตรง/ไม่ตรง · แอดมินยังเห็นตารางตรวจเหมือนเดิม
+  const bzm = isBzmView();   // BZM ดูแผนอย่างเดียว ไม่ต้องตรวจตรง/ไม่ตรง · แอดมินยังเห็นตารางตรวจเหมือนเดิม
   const emp = ids => (ids || []).map(id => (getEmployee(id) || {}).name || id).join(', ') || '—';
   const mod = id => _escH((MODULES[id] || {}).name || id);
   showModal(`แผนการสอนงาน · ${_escH(_bName(bid))} · ${_ymLabel(ym)}`, `
     ${!bzm ? _ackStatusHtml(bid, ym) : ''}
-    ${bzm && needAck.length ? `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:16px 18px;margin-bottom:16px">
+    ${isBzmRole() && needAck.length ? `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:16px 18px;margin-bottom:16px">
       <span style="flex:1;min-width:180px;font-size:16.5px;color:#1E40AF">🔔 แผน ${needAck.length} รายการยังไม่ได้กด "รับทราบ" — สาขาจะยังไม่เห็นว่าคุณดูแล้ว</span>
       <button class="btn btn-accent" style="font-size:16.5px;padding:11px 22px" onclick="_ackBranchPlan('${bid}')">✅ รับทราบ (${needAck.length})</button>
     </div>` : ''}
@@ -22860,7 +22870,7 @@ function renderAdminTrainings() {
   rows = _sortAdminTrainings(rows);
   const personScope = _adminTrainView === 'person' ? _adminPersonScopeRows(filter) : { rows: [], onlyEmpIds: null };
   let bzmK = '';
-  if (isBzmRole()) {
+  if (isBzmView()) {
     if (_adminTrainView === 'person') {
       const pr = _personSummaryRows(personScope.rows, personScope.onlyEmpIds);
       const _mn = r => Math.min(...r.trainings.filter(t => !t.eval).map(t => _trkDaysLeft(t.date)));
@@ -22925,7 +22935,7 @@ function renderAdminTrainings() {
         <button class="btn btn-sm ${_adminTrainView==='person'?'btn-navy':'btn-outline'}" style="${_adminTrainView==='person'?'':'background:transparent;border:0'}" onclick="setAdminTrainView('person')">🙍 รายบุคคล</button>
       </span>
     </div>
-    ${bzmK}<div${isBzmRole() ? ' class="trk-m"' : ''}>${_adminTrainView === 'person' ? renderPersonSummaryTable(_personSummaryRows(personScope.rows, personScope.onlyEmpIds), {showBranch: _adminTrainBranch.length !== 1}) : `
+    ${bzmK}<div${isBzmView() ? ' class="trk-m"' : ''}>${_adminTrainView === 'person' ? renderPersonSummaryTable(_personSummaryRows(personScope.rows, personScope.onlyEmpIds), {showBranch: _adminTrainBranch.length !== 1}) : `
     <div class="table-wrap"><table class="cards-on-mobile admin-train-table">
       <thead><tr>
         ${_sortHeader('date','วันที่ / เวลา',_adminTrainSort,'setAdminTrainSort')}
@@ -26306,7 +26316,7 @@ function renderCfOverview() {
     wy.map(x => '<div class="cfo-wy"><span>' + _escH(x[0]) + '</span><div class="cfo-bar"><i style="width:' + Math.round(x[1] / wmx * 100) + '%;background:var(--red)"></i></div><b>' + x[1] + '</b></div>').join('') +
     (A.goneList.length ? '<div style="margin-top:10px;display:grid;gap:6px">' + A.goneList.slice(0, 15).map(g => '<div class="cfo-c"><div class="cfo-ch"><b>' + _escH(_cfOvName(String(g.r.br).slice(0, 4))) + '</b><span>' + _escH(fmtDate(g.d.at || g.r.d)) + '</span></div><div class="cfo-q">“' +
       _escH(String(g.r.c || '').replace(/\s+/g, ' ').trim().slice(0, 120)) + '”</div><div class="cfo-gn">สาเหตุที่ลบ: ' + _escH(g.d.reason) + (g.d.by ? ' · ' + _escH(g.d.by) : '') + '</div></div>').join('') + '</div>' : '') + '</div>' : '';
-  if (isBzmRole()) return css + _bzVocPage({ A, rows, nBr, zoneSel, top, goneHtml });
+  if (isBzmView()) return css + _bzVocPage({ A, rows, nBr, zoneSel, top, goneHtml });
   return css + head + tools + kpi +
     '<div class="cfo-card"><div class="cfo-h">หัวข้อที่ควรสอนมากที่สุด <small>นับจากจำนวนเคส · กดที่หัวข้อเพื่อดูรายละเอียด</small></div>' + topHtml + '</div>' +
     '<div class="cfo-card"><div class="cfo-h">รายสาขา <small>แตะชื่อสาขาเพื่อดูคอมเมนต์และหัวข้อที่ควรสอน</small></div>' + brHtml + '</div>' + goneHtml;
@@ -26341,7 +26351,7 @@ function _zoneDeadlineAlerts(bids) {
 }
 /* แถบเตือนบนแดชบอร์ด BZM: กดแล้วไปหน้าแจ้งเตือนในโซน */
 function _bzmAlertStrip() {
-  if (!isBzmRole()) return '';
+  if (!isBzmView()) return '';
   const z = _zoneDeadlineAlerts();
   const chips = [];
   if (z.rosterLate) chips.push(`👥 อัพเดทรายชื่อล่าช้า <b>${z.rosterLate}</b> สาขา`);
@@ -26352,7 +26362,7 @@ function _bzmAlertStrip() {
   if (!chips.length) return '';
   const hot = z.rosterLate || z.planLate || z.offN;
   return `<div onclick="showPage('exec-alerts')" role="button" style="cursor:pointer;display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;background:${hot ? '#FEF2F2' : '#FFFBEB'};border:1px solid ${hot ? '#FECACA' : '#FDE68A'};border-radius:12px;padding:12px 16px;margin-bottom:14px;font-size:14px;color:${hot ? '#991B1B' : '#92400E'}">
-    <span style="font-weight:800">🚨 ต้องติดตามในโซน</span>${chips.map(c => `<span>${c}</span>`).join('')}<span style="margin-left:auto;font-weight:700">ดูรายละเอียด ›</span>
+    <span style="font-weight:800">🚨 ต้องติดตาม${_bzW('ในโซน', '')}</span>${chips.map(c => `<span>${c}</span>`).join('')}<span style="margin-left:auto;font-weight:700">ดูรายละเอียด ›</span>
   </div>`;
 }
 function _openPlanAuditNow(bid) { _planMonth = _ymNow(); openPlanAudit(bid); }
@@ -26423,7 +26433,7 @@ function _bzItemHtml(bid, ym, g) {
 }
 function _bzPlanDetail(r, ym) {
   const head = `<div class="bz-dh"><span class="bz-bc bz-t">${r.bid}</span><b class="bz-t">${_escH(r.nm)}</b><span style="flex:1"></span>${r.ack
-    ? `<button type="button" class="bz-ack" onclick="event.stopPropagation();_ackBranchPlan('${r.bid}')">✅ รับทราบ ${r.ack} แผน</button>`
+    ? !isBzmRole() ? `<span class="bz-pill bz-blue">รอ BZM รับทราบ ${r.ack} แผน</span>` : `<button type="button" class="bz-ack" onclick="event.stopPropagation();_ackBranchPlan('${r.bid}')">✅ รับทราบ ${r.ack} แผน</button>`
     : r.items.length ? '<span class="bz-pill bz-green">✓ รับทราบแล้ว</span>' : ''}</div>`;
   if (!r.items.length) return head + `<div class="bz-empty"><div style="font-size:40px">📭</div><div style="font-size:18px;font-weight:800;margin:6px 0 8px">สาขานี้ยังไม่วางแผนเดือนนี้</div>${_bzPunct(r.pp, 'ทำแผน')}</div>`;
   const gs = _bzMergeItems(r.bid, ym, r.items);
@@ -26446,7 +26456,7 @@ function _bzPlanPage(o) {
     <div class="bz-kpi"><div class="bz-kl">สาขาที่วางแผนแล้ว</div><div class="bz-kv">${withPlan}<small>/${bids.length} สาขา</small></div>${_bzBar(withPlan, bids.length)}</div>
     <div class="bz-kpi"><div class="bz-kl">สอนแล้วตามแผน</div><div class="bz-kv">${taughtN}<small>/${allItems} แผน</small></div>${_bzBar(taughtN, allItems)}${redoN ? `<div class="bz-ks" style="color:#B91C1C">🔁 ต้องสอนใหม่ ${redoN}</div>` : ''}</div>
     <div class="bz-kpi"><div class="bz-kl">ประเมินแล้ว</div><div class="bz-kv">${evaluatedN}<small>/${taughtN} ที่สอน</small></div>${_bzBar(evaluatedN, taughtN)}</div>
-    <div class="bz-kpi act${ackOnly ? ' on' : ''}" role="button" onclick="_planSetTab('${ackOnly ? 'all' : 'ack'}')"><div class="bz-kl">รอคุณรับทราบ</div><div class="bz-kv">${ackN}<small> แผน · ${ackB} สาขา</small></div><div class="bz-ks">${ackOnly ? 'แสดงเฉพาะสาขาที่รอ · กดอีกครั้งเพื่อดูทั้งหมด' : 'กดเพื่อดูเฉพาะสาขาที่รอ'}</div></div></div>`;
+    <div class="bz-kpi act${ackOnly ? ' on' : ''}" role="button" onclick="_planSetTab('${ackOnly ? 'all' : 'ack'}')"><div class="bz-kl">${_bzW('รอคุณรับทราบ', 'รอ BZM รับทราบ')}</div><div class="bz-kv">${ackN}<small> แผน · ${ackB} สาขา</small></div><div class="bz-ks">${ackOnly ? 'แสดงเฉพาะสาขาที่รอ · กดอีกครั้งเพื่อดูทั้งหมด' : 'กดเพื่อดูเฉพาะสาขาที่รอ'}</div></div></div>`;
   const open = r => _bzOpen === r.bid;
   const desk = `<div class="card bz-card bz-scroll bz-d"><table class="bz-tbl"><thead><tr><th>สาขา</th><th>ส่งแผน</th><th>ครัว</th><th>บริการ</th><th>สอนแล้ว</th><th>รอรับทราบ</th><th>จัดทำ</th><th></th></tr></thead><tbody>${vis.map(r => `
     <tr class="bz-r${open(r) ? ' on' : ''}" data-bid="${r.bid}" onclick="_bzTog(this,'${r.bid}')">
@@ -26467,7 +26477,7 @@ function _bzPlanPage(o) {
   }).join('')}</div>`;
   return `<div class="bz-top"><div class="bz-month"><button type="button" onclick="setPlanMonth(-1)" aria-label="เดือนก่อน">‹</button><b>${_ymLabel(ym)}</b><button type="button" onclick="setPlanMonth(1)" aria-label="เดือนถัดไป">›</button></div>${filterBar}</div>
     ${!_coachingReady ? `<div style="font-size:12.5px;color:#92400E;background:#FEF3C7;border:1px solid #FDE68A;border-radius:8px;padding:8px 12px">ยังไม่ได้เปิดใช้งาน — รันไฟล์ supabase-coaching-plan-transfer.sql ใน Supabase ก่อน</div>` : `${kpi}
-    ${ackOnly ? `<div class="bz-note">🔔 แสดงเฉพาะสาขาที่มีแผนรอคุณรับทราบ <button type="button" onclick="_planSetTab('all')">แสดงทุกสาขา</button></div>` : ''}
+    ${ackOnly ? `<div class="bz-note">🔔 แสดงเฉพาะสาขาที่มีแผน${_bzW('รอคุณรับทราบ', 'รอ BZM รับทราบ')} <button type="button" onclick="_planSetTab('all')">แสดงทุกสาขา</button></div>` : ''}
     ${vis.length ? desk + mob : `<div class="card" style="text-align:center;color:var(--text3);padding:26px">${ackOnly ? '✓ รับทราบครบทุกสาขาแล้ว' : 'ไม่พบสาขาตามตัวกรองที่เลือก'}</div>`}`}`;
 }
 /* จากหน้าแจ้งเตือน → เปิดแผนของสาขานั้นในหน้าแผนการสอนในโซน (กางไว้ให้เลย) */
@@ -26539,10 +26549,10 @@ function _bzAlertsPage(o) {
       <div class="bz-mis">${iss[b].map(x => `<span class="bz-cell c-${x.sev}">${TL[x.t][1]} ${TL[x.t][3]} · ${_escH(x.d)}</span>`).join('')}</div>
     </div><div class="bz-mx" hidden>${det(b)}</div>`).join('')}</div>` : '';
   return `<div class="page-hero"><div class="page-hero-body">
-      <div class="page-hero-title">🚨 แจ้งเตือนในโซน</div>
-      <div class="page-hero-sub">ทุกสาขาในโซนในตารางเดียว · กดแถวเพื่อดูรายละเอียดและเปิดแผนของสาขา</div></div></div>
+      <div class="page-hero-title">🚨 แจ้งเตือน${_bzW('ในโซน', 'ทุกสาขา')}</div>
+      <div class="page-hero-sub">ทุกสาขา${_bzW('ในโซน', '')}ในตารางเดียว · กดแถวเพื่อดูรายละเอียดและเปิดแผนของสาขา</div></div></div>
     ${dlBar}
-    ${hot.length ? desk + mob : `<div class="card" style="text-align:center;padding:28px;color:var(--green);font-weight:800;font-size:17px">✓ ทุกสาขาในโซนไม่มีเรื่องค้าง</div>`}
+    ${hot.length ? desk + mob : `<div class="card" style="text-align:center;padding:28px;color:var(--green);font-weight:800;font-size:17px">✓ ทุกสาขา${_bzW('ในโซน', '')}ไม่มีเรื่องค้าง</div>`}
     ${fineLine}`;
 }
 function renderExecAlerts() {
@@ -26596,7 +26606,7 @@ function renderExecAlerts() {
         <div style="flex:1;min-width:0">${left}</div>${right}</div>`;
   const _ok = t => `<div style="padding:18px;text-align:center;color:var(--text3);font-size:12.5px">✓ ${t}</div>`;
   const _mod = id => _escH((MODULES[id] || {}).name || id);
-  if (isBzmRole()) return _bzAlertsPage({ ACCESS, z, overdueEval, failedQuiz, newUntrained, inactiveBranches, now, DAY });
+  if (isBzmView()) return _bzAlertsPage({ ACCESS, z, overdueEval, failedQuiz, newUntrained, inactiveBranches, now, DAY });
   const rosterSec = !_branchUpdatesReady ? '' : section(`อัพเดทรายชื่อพนักงาน · ${ymL} (กำหนดภายในวันที่ ${BU_DEADLINE_DAY})`, '#DC2626', '👥', z.roster.length,
     z.roster.length ? `<div style="padding:8px 14px">${z.roster.map(r => _row(
       `<div style="font-size:13.5px;font-weight:600;color:var(--text)">${brName(r.bid)}</div>
@@ -26701,7 +26711,7 @@ function _bzVocPage(o) {
   const allT = [...A.subs.values()], fullT = allT.filter(t => { const p = tPlan(t); return p.n && p.k === p.n; }).length;
   const planPill = (k, n) => !n ? '' : k >= n ? `<span class="bz-pill bz-green">✓ อยู่ในแผน${n > 1 ? 'ครบ' : ''}แล้ว</span>` : k ? `<span class="bz-pill bz-amber">ในแผน ${k}/${n} สาขา</span>` : '<span class="bz-pill bz-gray">ยังไม่อยู่ในแผน</span>';
   const head = `<div class="page-hero"><div class="page-hero-body"><div class="page-hero-title">เสียงลูกค้า → หัวข้อที่ควรสอน</div>
-      <div class="page-hero-sub">คอมเพลนจาก VOC (คะแนน ≤ 6) และ Facebook · สาขาในโซนของคุณ ${nBr} สาขา · กดหัวข้อหรือสาขาเพื่อดูคอมเมนต์</div></div>
+      <div class="page-hero-sub">คอมเพลนจาก VOC (คะแนน ≤ 6) และ Facebook · ${_bzW('สาขาในโซนของคุณ', 'ทุกสาขา')} ${nBr} สาขา · กดหัวข้อหรือสาขาเพื่อดูคอมเมนต์</div></div>
     <div class="bz-month"><button type="button" aria-label="เดือนก่อน" ${older ? `onclick="cfOvMonth('${older}')"` : 'disabled'}>‹</button><b>${_escH(_cfOvw.month ? _cfOvMonthLabel(_cfOvw.month) : '—')}</b><button type="button" aria-label="เดือนถัดไป" ${newer ? `onclick="cfOvMonth('${newer}')"` : 'disabled'}>›</button></div></div>`;
   const tools = `<div class="bz-tools">${zoneSel}${A.pending ? `<button type="button" class="bz-btn pri" onclick="cfOvAnalyze()">วิเคราะห์ที่ค้าง (${A.pending} เคส)</button>` : ''}${_cfOvw.prog ? `<span style="font-size:14px;color:#B45309">${_escH(_cfOvw.prog)}</span>` : ''}<button type="button" class="bz-btn" onclick="cfOvLoad()">↻ รีเฟรช</button></div>`;
   const kpi = `<div class="card bz-card bz-kpis">
@@ -26782,7 +26792,7 @@ function _bzReteachPage(d, bids, passAfter) {
   }
   const empty = { wait: '✓ ไม่มีผู้เรียนที่ค้างสอนใหม่', done: 'ยังไม่มีการสอนใหม่หลังไม่ผ่าน', review: 'ยังไม่มีการสอนทบทวน' }[_rtTab];
   return `<div class="page-hero"><div class="page-hero-body"><div class="page-hero-title">↻ ประเมินไม่ผ่าน · สอนทบทวน</div>
-      <div class="page-hero-sub">ผู้เรียนที่ประเมินระดับ 1-2 หรือสอบไม่ผ่านครบ ${QUIZ_MAX_ATTEMPTS} ครั้ง · ในโซนของคุณ · กดแถวเพื่อเปิดบันทึก</div></div>
+      <div class="page-hero-sub">ผู้เรียนที่ประเมินระดับ 1-2 หรือสอบไม่ผ่านครบ ${QUIZ_MAX_ATTEMPTS} ครั้ง · ${_bzW('ในโซนของคุณ', 'ทุกสาขา')} · กดแถวเพื่อเปิดบันทึก</div></div>
     ${bids.length > 1 ? `<select class="form-select" style="max-width:280px" onchange="_rtSet('branch', this.value)"><option value="">ทุกสาขา (${bids.length})</option>${bids.map(b => `<option value="${b}"${b === _rtBranch ? ' selected' : ''}>${_escH(_bName(b))}</option>`).join('')}</select>` : ''}</div>
     ${kpi}
     ${n ? `<div class="card bz-card bz-scroll bz-d">${desk}</div><div class="card bz-card bz-m">${mob}</div>${more(n)}` : `<div class="card bz-empty bz-mut">${empty}</div>`}`;
@@ -26889,7 +26899,7 @@ function renderAdminReteach() {
   }
   const passAfter = d.done.filter(x => x.t.eval && !_trainingFailed(x.t)).length;
   const tab = (k, label, n) => `<button type="button" class="${_rtTab === k ? 'on' : ''}" onclick="_rtSet('tab','${k}')">${label}<i>${n}</i></button>`;
-  if (isBzmRole()) return _bzReteachPage(d, bids, passAfter);
+  if (isBzmView()) return _bzReteachPage(d, bids, passAfter);
   const card = (icon, label, n, color, sub) => `<div class="stat-card" style="border:1px solid var(--border)"><div style="font-size:24px">${icon}</div><div><div class="stat-label" style="font-size:12.5px;color:var(--text3)">${label}</div><div style="font-size:28px;font-weight:800;line-height:1.1;color:${color}">${n}</div>${sub ? `<div style="font-size:11.5px;color:var(--text3)">${sub}</div>` : ''}</div></div>`;
   return `<style>
     .rt-tabs{display:flex;gap:4px;border-bottom:2px solid var(--border);overflow-x:auto;margin-bottom:4px}
@@ -27756,15 +27766,15 @@ function trySsoAutoLogin() {
   const code = String(s.code || '');
   const admin = code ? _effectiveAdminCodes()[code] : null;
   if (admin) {
-    currentUser = { type: 'admin', code, name: admin.name, nick: admin.nick, role: admin.role, pagePerms: admin.pagePerms || null };
+    currentUser = { type: 'admin', code, name: admin.name, nick: admin.nick, role: admin.role === 'board' ? 'vp' : admin.role, position: s.position || '', pagePerms: admin.pagePerms || null };
     showApp();
     return true;
   }
   // ไม่อยู่ใน list ของ Training Record → เชื่อ session ที่ Hub ยืนยันแล้ว เข้าเป็นแอดมินด้วยข้อมูลจาก Hub
   // (ทุกคนที่ login ผ่าน Hub เข้าได้โดยไม่ต้องใส่ PIN ซ้ำ)
   if (code || s.name || s.nick) {
-    const role = (s.role === 'admin' || s.role === 'coo' || s.role === 'vp') ? s.role : 'admin';
-    currentUser = { type: 'admin', code: code || 'hub', name: s.name || s.nick || 'ผู้ใช้ Hub', nick: s.nick || s.name || '', role, pagePerms: null };
+    const role = s.role === 'board' ? 'vp' : (s.role === 'admin' || s.role === 'coo' || s.role === 'vp') ? s.role : 'admin';
+    currentUser = { type: 'admin', code: code || 'hub', name: s.name || s.nick || 'ผู้ใช้ Hub', nick: s.nick || s.name || '', role, position: s.position || '', pagePerms: null };
     showApp();
     return true;
   }
