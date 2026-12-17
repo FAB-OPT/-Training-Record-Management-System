@@ -8875,9 +8875,9 @@ function getAccessibleBranches() {
 function isAdminRole()    { return currentUser?.type === 'admin' && (!currentUser.role || currentUser.role === 'admin'); }
 function isBzmRole()      { return currentUser?.type === 'admin' && currentUser.role === 'bzm'; }
 function isExecRole()     { return currentUser?.type === 'admin' && (currentUser.role === 'vp' || currentUser.role === 'coo'); }
-/* VP and board (board signs in from the Hub as vp) get the BZM menu and pages, but see every branch.
+/* VP, board (signs in from the Hub as vp) and COO get the BZM menu and pages, but see every branch.
    isBzmRole() stays the zone-scope check; isBzmView() is the layout check. */
-function isBzmView()      { return isBzmRole() || (currentUser?.type === 'admin' && currentUser.role === 'vp'); }
+function isBzmView()      { return isBzmRole() || isExecRole(); }
 /* wording for the BZM pages: BZM sees their zone, VP/board see every branch */
 function _bzW(zone, all)  { return isBzmRole() ? zone : all; }
 function isAnyAdminRole() { return currentUser?.type === 'admin'; }
